@@ -12,7 +12,7 @@ TITLE_RESOURCE_ID = "com.xunmeng.pinduoduo:id/tv_title"
 _BOUNDS_RE = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 _PRICE_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 _PRICE_PREFIXES = ("\u5238\u540e\u4ef7", "\u5238\u540e")
-_PRICE_SYMBOLS = ("\u00a5", "￥")
+_PRICE_SYMBOLS = ("\u00a5", "\uffe5")
 _HEAT_MARKERS = ("\u4eba\u4e0b\u5355", "\u5df2\u62fc", "\u5df2\u62a2", "\u5168\u5e97\u603b\u552e")
 _SERVICE_MARKERS = ("\u5148\u7528\u540e\u4ed8", "\u574f\u4e86\u5305\u8d54", "\u9650\u8d2d", "\u96501\u4ef6", "\u7acb\u51cf")
 _LIMIT_ONE_PREFIX = "\u96501\u4ef6"
@@ -97,6 +97,21 @@ def _is_limit_one_price(text: str) -> bool:
     return any(symbol in remainder for symbol in _PRICE_SYMBOLS) or bool(_PRICE_NUMBER_RE.search(remainder))
 
 
+def _extract_price_amount(text: str, prefix: str = "") -> str:
+    if prefix:
+        remainder = text[len(prefix) :]
+        amount_match = _PRICE_NUMBER_RE.search(remainder)
+        if amount_match:
+            return amount_match.group(0)
+    amount_match = re.search(r"[¥￥]\s*(\d+(?:\.\d+)?)", text)
+    if amount_match:
+        return amount_match.group(1)
+    bare_amount = _PRICE_NUMBER_RE.fullmatch(text)
+    if bare_amount:
+        return bare_amount.group(0)
+    return ""
+
+
 def _classify_sections(nodes: list[TextNode]) -> tuple[str, str, str]:
     price_prefixes: list[str] = []
     price_symbol = ""
@@ -110,6 +125,8 @@ def _classify_sections(nodes: list[TextNode]) -> tuple[str, str, str]:
         has_symbol = any(symbol in text for symbol in _PRICE_SYMBOLS)
         bare_amount = _PRICE_NUMBER_RE.fullmatch(text)
         is_limit_one_price = _is_limit_one_price(text)
+        heat_markers = [marker for marker in _HEAT_MARKERS if marker in text]
+        service_markers = [marker for marker in _SERVICE_MARKERS if marker in text]
 
         if matched_prefix or has_symbol or bare_amount or is_limit_one_price:
             if matched_prefix and matched_prefix not in price_prefixes:
@@ -118,24 +135,20 @@ def _classify_sections(nodes: list[TextNode]) -> tuple[str, str, str]:
                 price_prefixes.append(_LIMIT_ONE_PREFIX)
             if has_symbol:
                 price_symbol = "\u00a5"
-            amount_match = re.search(r"[¥￥]\s*(\d+(?:\.\d+)?)", text)
-            if amount_match:
-                price_amount = amount_match.group(1)
-            elif bare_amount:
-                price_amount = bare_amount.group(0)
-            elif is_limit_one_price:
-                amount_match = _PRICE_NUMBER_RE.search(text[len(_LIMIT_ONE_PREFIX) :])
-                if amount_match:
-                    price_amount = amount_match.group(0)
-            continue
+            amount = _extract_price_amount(
+                text,
+                matched_prefix if matched_prefix else (_LIMIT_ONE_PREFIX if is_limit_one_price else ""),
+            )
+            if amount:
+                price_amount = amount
 
-        if any(marker in text for marker in _HEAT_MARKERS):
-            if text not in heat_parts:
-                heat_parts.append(text)
-            continue
-        if any(marker in text for marker in _SERVICE_MARKERS):
-            if text not in service_parts:
-                service_parts.append(text)
+        if heat_markers and text not in heat_parts:
+            heat_parts.append(text)
+
+        if service_markers:
+            for marker in service_markers:
+                if marker not in service_parts:
+                    service_parts.append(marker if (matched_prefix or has_symbol or bare_amount or is_limit_one_price) else text)
 
     price_parts = [*price_prefixes]
     if price_symbol:
@@ -165,11 +178,7 @@ def extract_listing_cards(
     ocr_path: str = "",
 ) -> list[dict[str, object]]:
     ordered_nodes = list(nodes)
-    title_nodes = [
-        node
-        for node in ordered_nodes
-        if node.resource_id == TITLE_RESOURCE_ID and node.bottom > 300
-    ]
+    title_nodes = [node for node in ordered_nodes if node.resource_id == TITLE_RESOURCE_ID]
     title_nodes.sort(key=lambda node: (node.top, node.left))
 
     cards: list[dict[str, object]] = []

@@ -58,6 +58,15 @@ def test_parse_bounds_returns_coordinates():
     assert parse_bounds("[14,820][523,849]") == (14, 820, 523, 849)
 
 
+def test_parse_bounds_rejects_invalid_input():
+    try:
+        parse_bounds("not-a-bounds-string")
+    except ValueError as exc:
+        assert "Invalid bounds" in str(exc)
+    else:
+        raise AssertionError("parse_bounds() should reject invalid bounds")
+
+
 def test_extract_text_nodes_returns_text_and_geometry():
     nodes = extract_text_nodes(SAMPLE_XML)
 
@@ -115,6 +124,30 @@ def test_extract_listing_cards_groups_two_products_and_filters_top_bar():
     assert all("\u4e94\u661f\u597d\u5e97" not in card["source_text"] for card in cards)
 
 
+def test_extract_listing_cards_keeps_title_above_old_threshold():
+    xml_text = """<?xml version="1.0" encoding="UTF-8"?>
+<hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" bounds="[0,0][1080,1920]">
+  <node index="1" text="\u9876\u90e8\u5546\u54c1" resource-id="com.xunmeng.pinduoduo:id/tv_title" class="android.widget.TextView" bounds="[14,250][523,279]" />
+  <node index="2" text="\u00a5" resource-id="com.xunmeng.pinduoduo:id/pdd" class="android.widget.TextView" bounds="[16,290][29,314]" />
+  <node index="3" text="7" resource-id="com.xunmeng.pinduoduo:id/pdd" class="android.widget.TextView" bounds="[31,290][48,314]" />
+</node></hierarchy>
+"""
+
+    cards = extract_listing_cards(
+        extract_text_nodes(xml_text),
+        brand_slug="shandong",
+        search_keyword="\u5927\u8471",
+        session_id="session-3",
+        screen_index=5,
+        screenshot_path="/tmp/screenshot-3.png",
+        xml_path="/tmp/top-title.xml",
+        capture_time="2026-04-16T12:00:00+08:00",
+    )
+
+    assert len(cards) == 1
+    assert cards[0]["raw_title"] == "\u9876\u90e8\u5546\u54c1"
+
+
 def test_extract_listing_cards_handles_price_forms_with_and_without_separators():
     nodes = extract_text_nodes(PRICE_FORMS_XML)
     cards = extract_listing_cards(
@@ -142,6 +175,53 @@ def test_extract_listing_cards_handles_price_forms_with_and_without_separators()
         "\u5238\u540e\u4ef7 \u00a5 5.9",
         "\u96501\u4ef6 \u00a5 5.9",
     ]
+
+
+def test_extract_listing_cards_keeps_service_words_inside_price_nodes():
+    xml_text = """<?xml version="1.0" encoding="UTF-8"?>
+<hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" bounds="[0,0][1080,1920]">
+  <node index="1" text="\u6df7\u5408\u5546\u54c1A" resource-id="com.xunmeng.pinduoduo:id/tv_title" class="android.widget.TextView" bounds="[14,620][523,649]" />
+  <node index="2" text="\u96501\u4ef6\u00a5\u0035.9" resource-id="com.xunmeng.pinduoduo:id/pdd" class="android.widget.TextView" bounds="[16,674][190,710]" />
+  <node index="3" text="\u6df7\u5408\u5546\u54c1B" resource-id="com.xunmeng.pinduoduo:id/tv_title" class="android.widget.TextView" bounds="[557,620][1066,649]" />
+  <node index="4" text="\u7acb\u51cf\u00a5\u0033" resource-id="com.xunmeng.pinduoduo:id/pdd" class="android.widget.TextView" bounds="[560,674][670,710]" />
+</node></hierarchy>
+"""
+
+    cards = extract_listing_cards(
+        extract_text_nodes(xml_text),
+        brand_slug="shandong",
+        search_keyword="\u5927\u8471",
+        session_id="session-4",
+        screen_index=6,
+        screenshot_path="/tmp/screenshot-4.png",
+        xml_path="/tmp/mixed-node.xml",
+        capture_time="2026-04-16T13:00:00+08:00",
+    )
+
+    assert [card["raw_price_text"] for card in cards] == ["\u96501\u4ef6 \u00a5 5.9", "\u00a5 3"]
+    assert [card["raw_service_text"] for card in cards] == ["\u96501\u4ef6", "\u7acb\u51cf"]
+
+
+def test_extract_listing_cards_supports_coupon_price_without_currency_symbol():
+    xml_text = """<?xml version="1.0" encoding="UTF-8"?>
+<hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" bounds="[0,0][1080,1920]">
+  <node index="1" text="\u5238\u540e\u5546\u54c1" resource-id="com.xunmeng.pinduoduo:id/tv_title" class="android.widget.TextView" bounds="[14,620][523,649]" />
+  <node index="2" text="\u5238\u540e5.9" resource-id="com.xunmeng.pinduoduo:id/pdd" class="android.widget.TextView" bounds="[16,674][190,710]" />
+</node></hierarchy>
+"""
+
+    cards = extract_listing_cards(
+        extract_text_nodes(xml_text),
+        brand_slug="shandong",
+        search_keyword="\u5927\u8471",
+        session_id="session-5",
+        screen_index=7,
+        screenshot_path="/tmp/screenshot-5.png",
+        xml_path="/tmp/coupon-price.xml",
+        capture_time="2026-04-16T14:00:00+08:00",
+    )
+
+    assert [card["raw_price_text"] for card in cards] == ["\u5238\u540e 5.9"]
 
 
 def test_text_nodes_to_records_exports_center_x():
