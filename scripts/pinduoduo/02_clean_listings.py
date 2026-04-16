@@ -51,7 +51,7 @@ def default_output_dir(repo_root: Path, brand_slug: str) -> Path:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Pinduoduo listing cleaner CLI")
     parser.add_argument("--brand-slug", required=True, help="Brand slug, for example zhangqiu_dacong")
-    parser.add_argument("--repo-root", type=Path, default=Path("."), help="Repository root path")
+    parser.add_argument("--repo-root", type=Path, default=REPO_ROOT, help="Repository root path")
     parser.add_argument("--input", type=Path, default=None, help="Input raw CSV path")
     parser.add_argument("--output-dir", type=Path, default=None, help="Output directory for clean CSV files")
     return parser.parse_args(argv)

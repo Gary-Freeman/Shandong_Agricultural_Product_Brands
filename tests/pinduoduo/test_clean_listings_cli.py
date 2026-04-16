@@ -48,7 +48,7 @@ def test_parse_args_supports_defaults_and_explicit_paths(tmp_path):
 
     args = module.parse_args(["--brand-slug", "zhangqiu_dacong"])
     assert args.brand_slug == "zhangqiu_dacong"
-    assert args.repo_root == Path(".")
+    assert args.repo_root == module.REPO_ROOT
     assert args.input is None
     assert args.output_dir is None
 
@@ -69,6 +69,76 @@ def test_parse_args_supports_defaults_and_explicit_paths(tmp_path):
     assert args.repo_root == tmp_path
     assert args.input == explicit_input
     assert args.output_dir == explicit_output
+
+
+def test_default_repo_root_follows_script_location_when_cwd_changes(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    module = load_cli_module()
+    called = {}
+
+    def fake_build_clean_outputs(source, output_dir=None):
+        called["source"] = source
+        called["output_dir"] = output_dir
+        return (Path("full.csv"), Path("analysis.csv"), Path("exclusion.csv"))
+
+    monkeypatch.setattr(module, "build_clean_outputs", fake_build_clean_outputs)
+
+    args = module.parse_args(["--brand-slug", "zhangqiu_dacong"])
+
+    assert args.repo_root == module.REPO_ROOT
+
+    result = module.run_cleaning(args)
+
+    assert called["source"] == (
+        module.REPO_ROOT
+        / "data"
+        / "brands"
+        / "zhangqiu_dacong"
+        / "pipelines"
+        / "pinduoduo"
+        / "listings"
+        / "01_raw"
+        / "pinduoduo_listings_raw.csv"
+    )
+    assert called["output_dir"] == (
+        module.REPO_ROOT
+        / "data"
+        / "brands"
+        / "zhangqiu_dacong"
+        / "pipelines"
+        / "pinduoduo"
+        / "listings"
+        / "02_clean"
+    )
+    assert result == (
+        module.REPO_ROOT
+        / "data"
+        / "brands"
+        / "zhangqiu_dacong"
+        / "pipelines"
+        / "pinduoduo"
+        / "listings"
+        / "02_clean"
+        / "pinduoduo_cleaned_full.csv",
+        module.REPO_ROOT
+        / "data"
+        / "brands"
+        / "zhangqiu_dacong"
+        / "pipelines"
+        / "pinduoduo"
+        / "listings"
+        / "02_clean"
+        / "pinduoduo_analysis_sample.csv",
+        module.REPO_ROOT
+        / "data"
+        / "brands"
+        / "zhangqiu_dacong"
+        / "pipelines"
+        / "pinduoduo"
+        / "listings"
+        / "02_clean"
+        / "pinduoduo_exclusion_sample.csv",
+    )
 
 
 def test_default_paths_follow_repo_layout():
