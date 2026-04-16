@@ -10,11 +10,14 @@ import pytest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATH = REPO_ROOT / "scripts/pinduoduo/02_clean_listings.py"
+MODULE_PATH = REPO_ROOT / "scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py"
 
 
 def load_cli_module():
-    spec = importlib.util.spec_from_file_location("tests.pinduoduo.test_clean_listings_cli__module", MODULE_PATH)
+    spec = importlib.util.spec_from_file_location(
+        "tests.pinduoduo.test_clean_zhangqiu_dacong_listings_cli__module",
+        MODULE_PATH,
+    )
     assert spec is not None
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None

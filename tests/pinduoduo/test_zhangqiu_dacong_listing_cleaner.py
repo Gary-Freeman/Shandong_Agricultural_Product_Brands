@@ -34,7 +34,7 @@ def _base_row(**overrides: object) -> dict[str, object]:
 
 
 def test_clean_text_normalize_title_and_parse_price():
-    from scripts.pinduoduo._listing_cleaner import clean_text, normalize_title, parse_price
+    from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import clean_text, normalize_title, parse_price
 
     assert clean_text("  山东  章丘\n大葱\t") == "山东 章丘 大葱"
     assert clean_text(None) == ""
@@ -45,7 +45,7 @@ def test_clean_text_normalize_title_and_parse_price():
 
 
 def test_read_csv_auto_supports_utf8_and_gb18030(tmp_path):
-    from scripts.pinduoduo._listing_cleaner import read_csv_auto
+    from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import read_csv_auto
 
     utf8_path = tmp_path / "utf8.csv"
     utf8_path.write_text("a,b\n1,2\n", encoding="utf-8")
@@ -60,7 +60,7 @@ def test_read_csv_auto_supports_utf8_and_gb18030(tmp_path):
 
 
 def test_write_csv_strict_uses_utf8_sig(tmp_path):
-    from scripts.pinduoduo._listing_cleaner import write_csv_strict
+    from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import write_csv_strict
 
     path = tmp_path / "out.csv"
     write_csv_strict(pd.DataFrame([{"a": 1, "b": "山东大葱"}]), path)
@@ -73,7 +73,7 @@ def test_write_csv_strict_uses_utf8_sig(tmp_path):
 
 
 def test_write_csv_strict_reports_permission_error(tmp_path, monkeypatch):
-    from scripts.pinduoduo._listing_cleaner import write_csv_strict
+    from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import write_csv_strict
 
     path = tmp_path / "locked.csv"
 
@@ -87,7 +87,7 @@ def test_write_csv_strict_reports_permission_error(tmp_path, monkeypatch):
 
 
 def test_build_clean_outputs_filters_dedupes_and_writes_outputs(tmp_path):
-    from scripts.pinduoduo._listing_cleaner import build_clean_outputs
+    from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import build_clean_outputs
 
     raw_df = pd.DataFrame(
         [
@@ -211,7 +211,7 @@ def test_build_clean_outputs_filters_dedupes_and_writes_outputs(tmp_path):
 
 
 def test_build_clean_outputs_keeps_missing_price_relevant_rows_without_title_only_merge(tmp_path):
-    from scripts.pinduoduo._listing_cleaner import build_clean_outputs
+    from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import build_clean_outputs
 
     raw_df = pd.DataFrame(
         [

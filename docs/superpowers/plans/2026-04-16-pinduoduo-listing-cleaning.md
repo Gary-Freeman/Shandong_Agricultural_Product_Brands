@@ -14,10 +14,10 @@
 
 Create:
 
-- `scripts/pinduoduo/_listing_cleaner.py`: reusable cleaning functions and `build_clean_outputs`.
-- `scripts/pinduoduo/02_clean_listings.py`: CLI entry point with default brand raw/clean paths.
-- `tests/pinduoduo/test_listing_cleaner.py`: unit tests for relevance, price parsing, dedupe, and output files.
-- `tests/pinduoduo/test_clean_listings_cli.py`: CLI tests for direct execution and argument/path handling.
+- `scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py`: reusable cleaning functions and `build_clean_outputs`.
+- `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`: CLI entry point with default brand raw/clean paths.
+- `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py`: unit tests for relevance, price parsing, dedupe, and output files.
+- `tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py`: CLI tests for direct execution and argument/path handling.
 
 Do not modify `01_raw` data or capture scripts while implementing the cleaner.
 
@@ -25,12 +25,12 @@ Do not modify `01_raw` data or capture scripts while implementing the cleaner.
 
 **Files:**
 
-- Create: `scripts/pinduoduo/_listing_cleaner.py`
-- Create: `tests/pinduoduo/test_listing_cleaner.py`
+- Create: `scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py`
+- Create: `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py`
 
 - [ ] **Step 1: Write failing cleaner tests**
 
-Create `tests/pinduoduo/test_listing_cleaner.py` with tests covering:
+Create `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py` with tests covering:
 
 ```python
 from __future__ import annotations
@@ -39,7 +39,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from scripts.pinduoduo._listing_cleaner import (
+from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import (
     build_clean_outputs,
     clean_text,
     normalize_title,
@@ -183,10 +183,10 @@ def test_build_clean_outputs_filters_geo_and_product_keywords_and_dedupes(tmp_pa
 Run:
 
 ```powershell
-uv run --group dev python -m pytest tests/pinduoduo/test_listing_cleaner.py -v
+uv run --group dev python -m pytest tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py -v
 ```
 
-Expected: fail because `scripts.pinduoduo._listing_cleaner` does not exist.
+Expected: fail because `scripts.pinduoduo._zhangqiu_dacong_listing_cleaner` does not exist.
 
 - [ ] **Step 3: Implement `_listing_cleaner.py`**
 
@@ -238,7 +238,7 @@ Implementation requirements:
 Run:
 
 ```powershell
-uv run --group dev python -m pytest tests/pinduoduo/test_listing_cleaner.py -v
+uv run --group dev python -m pytest tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py -v
 ```
 
 Expected: all tests pass.
@@ -246,7 +246,7 @@ Expected: all tests pass.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add scripts/pinduoduo/_listing_cleaner.py tests/pinduoduo/test_listing_cleaner.py
+git add scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py
 git commit -m "feat: add pinduoduo listing cleaner"
 ```
 
@@ -254,12 +254,12 @@ git commit -m "feat: add pinduoduo listing cleaner"
 
 **Files:**
 
-- Create: `scripts/pinduoduo/02_clean_listings.py`
-- Create: `tests/pinduoduo/test_clean_listings_cli.py`
+- Create: `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`
+- Create: `tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py`
 
 - [ ] **Step 1: Write failing CLI tests**
 
-Create `tests/pinduoduo/test_clean_listings_cli.py` with tests covering direct `--help`, argument parsing, and output file generation.
+Create `tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py` with tests covering direct `--help`, argument parsing, and output file generation.
 
 The CLI module should expose:
 
@@ -274,7 +274,7 @@ def main() -> None: ...
 Direct execution must work from repo root:
 
 ```powershell
-python scripts/pinduoduo/02_clean_listings.py --help
+python scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py --help
 ```
 
 - [ ] **Step 2: Run tests and confirm they fail**
@@ -282,12 +282,12 @@ python scripts/pinduoduo/02_clean_listings.py --help
 Run:
 
 ```powershell
-uv run --group dev python -m pytest tests/pinduoduo/test_clean_listings_cli.py -v
+uv run --group dev python -m pytest tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py -v
 ```
 
 Expected: fail because the CLI file does not exist.
 
-- [ ] **Step 3: Implement `02_clean_listings.py`**
+- [ ] **Step 3: Implement `02_clean_zhangqiu_dacong_listings.py`**
 
 Implementation requirements:
 
@@ -304,7 +304,7 @@ Implementation requirements:
 Run:
 
 ```powershell
-uv run --group dev python -m pytest tests/pinduoduo/test_clean_listings_cli.py -v
+uv run --group dev python -m pytest tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py -v
 ```
 
 Expected: all tests pass.
@@ -312,7 +312,7 @@ Expected: all tests pass.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add scripts/pinduoduo/02_clean_listings.py tests/pinduoduo/test_clean_listings_cli.py
+git add scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py
 git commit -m "feat: add pinduoduo listing cleaner CLI"
 ```
 
@@ -353,7 +353,7 @@ Expected: all Pinduoduo tests pass.
 Run:
 
 ```powershell
-uv run --group dev python scripts/pinduoduo/02_clean_listings.py --brand-slug zhangqiu_dacong --repo-root .
+uv run --group dev python scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py --brand-slug zhangqiu_dacong --repo-root .
 ```
 
 Expected: creates the three `02_clean` CSV files.

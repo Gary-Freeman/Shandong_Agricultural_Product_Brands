@@ -171,14 +171,14 @@ data/brands/<brand_slug>/pipelines/pinduoduo/listings/02_clean/
 新增脚本：
 
 ```text
-scripts/pinduoduo/02_clean_listings.py
-scripts/pinduoduo/_listing_cleaner.py
+scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py
+scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py
 ```
 
 CLI 参数：
 
 ```powershell
-python scripts/pinduoduo/02_clean_listings.py `
+python scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py `
   --brand-slug zhangqiu_dacong `
   --repo-root .
 ```
@@ -205,8 +205,8 @@ data/brands/<brand_slug>/pipelines/pinduoduo/listings/02_clean/
 新增测试：
 
 ```text
-tests/pinduoduo/test_listing_cleaner.py
-tests/pinduoduo/test_clean_listings_cli.py
+tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py
+tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py
 ```
 
 测试覆盖：

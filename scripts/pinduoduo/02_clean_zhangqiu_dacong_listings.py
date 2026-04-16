@@ -11,13 +11,13 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 try:
-    from scripts.pinduoduo._listing_cleaner import build_clean_outputs
+    from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import build_clean_outputs
 except ModuleNotFoundError as exc:  # pragma: no cover - exercised when core worker is not ready
     _BUILD_CLEAN_OUTPUTS_IMPORT_ERROR = exc
 
     def build_clean_outputs(*args, **kwargs):  # type: ignore[no-redef]
         raise ModuleNotFoundError(
-            "scripts.pinduoduo._listing_cleaner is not available yet"
+            "scripts.pinduoduo._zhangqiu_dacong_listing_cleaner is not available yet"
         ) from _BUILD_CLEAN_OUTPUTS_IMPORT_ERROR
 
 
@@ -49,8 +49,8 @@ def default_output_dir(repo_root: Path, brand_slug: str) -> Path:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Pinduoduo listing cleaner CLI")
-    parser.add_argument("--brand-slug", required=True, help="Brand slug, for example zhangqiu_dacong")
+    parser = argparse.ArgumentParser(description="Pinduoduo Zhangqiu dacong listing cleaner CLI")
+    parser.add_argument("--brand-slug", required=True, choices=["zhangqiu_dacong"], help="Brand slug")
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT, help="Repository root path")
     parser.add_argument("--input", type=Path, default=None, help="Input raw CSV path")
     parser.add_argument("--output-dir", type=Path, default=None, help="Output directory for clean CSV files")
