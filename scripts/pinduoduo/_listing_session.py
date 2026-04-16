@@ -97,6 +97,21 @@ def _brand_raw_csv_path(repo_root: Path, brand_slug: str) -> Path:
     )
 
 
+def _allocate_session_identity(repo_root: Path, brand_slug: str, stamp_text: str) -> tuple[str, Path]:
+    for attempt in range(1, 1000):
+        suffix = "" if attempt == 1 else f"_{attempt:02d}"
+        session_id = f"{stamp_text}_{brand_slug}{suffix}"
+        root = _session_root(repo_root, brand_slug, session_id)
+        if root.exists():
+            continue
+        try:
+            root.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            continue
+        return session_id, root
+    raise RuntimeError("Unable to allocate a unique pinduoduo listing session directory")
+
+
 def create_session(
     *,
     repo_root: Path,
@@ -109,13 +124,11 @@ def create_session(
     charles_session_path: str = "",
     network_capture_notes: str = "",
 ) -> ListingCaptureSession:
-    session_id = f"{now_text or current_session_stamp()}_{brand_slug}"
-    root = _session_root(repo_root, brand_slug, session_id)
+    session_id, root = _allocate_session_identity(repo_root, brand_slug, now_text or current_session_stamp())
     screens_root = root / "screens"
     session_csv_path = root / "pinduoduo_listings_raw_session.csv"
     brand_raw_csv_path = _brand_raw_csv_path(repo_root, brand_slug)
 
-    root.mkdir(parents=True, exist_ok=True)
     screens_root.mkdir(parents=True, exist_ok=True)
 
     metadata = {

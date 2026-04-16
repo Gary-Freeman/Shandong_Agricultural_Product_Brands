@@ -45,6 +45,35 @@ def test_create_session_builds_directories_and_metadata(tmp_path):
     }
 
 
+def test_create_session_avoids_same_second_collisions(tmp_path):
+    from scripts.pinduoduo._listing_session import create_session
+
+    first = create_session(
+        repo_root=tmp_path,
+        brand_slug="zhangqiu_dacong",
+        search_keyword="大葱",
+        device="Pixel 7",
+        adb_path="/usr/bin/adb",
+        now_text="20260416_142000",
+    )
+    second = create_session(
+        repo_root=tmp_path,
+        brand_slug="zhangqiu_dacong",
+        search_keyword="大葱",
+        device="Pixel 7",
+        adb_path="/usr/bin/adb",
+        now_text="20260416_142000",
+    )
+
+    assert first.session_id == "20260416_142000_zhangqiu_dacong"
+    assert second.session_id == "20260416_142000_zhangqiu_dacong_02"
+    assert first.root != second.root
+    assert first.root.exists()
+    assert second.root.exists()
+    assert (first.root / "metadata.json").exists()
+    assert (second.root / "metadata.json").exists()
+
+
 def test_write_screen_text_nodes_writes_csv(tmp_path):
     from scripts.pinduoduo._listing_session import create_session, write_screen_text_nodes
 
@@ -158,4 +187,3 @@ def test_write_brand_raw_csv_dedups_repeated_rows(tmp_path):
         rows = list(reader)
 
     assert rows == [{column: str(row.get(column, "")) for column in OUTPUT_COLUMNS}]
-
