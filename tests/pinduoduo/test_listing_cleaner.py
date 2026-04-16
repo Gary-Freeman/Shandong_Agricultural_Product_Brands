@@ -208,3 +208,47 @@ def test_build_clean_outputs_filters_dedupes_and_writes_outputs(tmp_path):
         header = next(csv.reader(handle))
     assert "dedupe_key" in header
     assert "exclude_reason" in header
+
+
+def test_build_clean_outputs_keeps_missing_price_relevant_rows_without_title_only_merge(tmp_path):
+    from scripts.pinduoduo._listing_cleaner import build_clean_outputs
+
+    raw_df = pd.DataFrame(
+        [
+            _base_row(
+                session_id="20260416_210000_zhangqiu_dacong",
+                screen_index=1,
+                card_index=1,
+                raw_title="山东大葱无价样本",
+                raw_price_text="",
+                raw_heat_text="100人下单",
+                raw_service_text="",
+                capture_time="2026-04-16T21:00:00+08:00",
+            ),
+            _base_row(
+                session_id="20260416_210000_zhangqiu_dacong",
+                screen_index=2,
+                card_index=1,
+                raw_title="山东大葱无价样本",
+                raw_price_text="券后 ¥6.6",
+                raw_heat_text="100人下单",
+                raw_service_text="",
+                capture_time="2026-04-16T21:01:00+08:00",
+            ),
+        ]
+    )
+
+    full_df, analysis_df, exclusion_df = build_clean_outputs(raw_df, output_dir=tmp_path)
+
+    assert "山东大葱无价样本" in set(analysis_df["raw_title"])
+    missing_price_row = analysis_df.loc[analysis_df["normalized_price"] == "missing_price"].iloc[0]
+    priced_row = analysis_df.loc[analysis_df["normalized_price"] == "6.6"].iloc[0]
+
+    assert pd.isna(missing_price_row["price_value"])
+    assert missing_price_row["normalized_price"] == "missing_price"
+    assert missing_price_row["is_duplicate_kept"] == 1
+    assert missing_price_row["dedupe_key"] == "山东大葱无价样本||missing_price"
+    assert priced_row["dedupe_key"] == "山东大葱无价样本||6.6"
+    assert len(analysis_df) == 2
+    assert exclusion_df.empty
+    assert full_df["dedupe_key"].nunique() == 2
