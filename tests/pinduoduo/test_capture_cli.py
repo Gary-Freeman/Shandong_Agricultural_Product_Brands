@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import csv
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,6 +11,7 @@ import pytest
 
 
 MODULE_PATH = Path(__file__).resolve().parents[2] / "scripts/pinduoduo/01_capture_listings_manual.py"
+REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" bounds="[0,0][1080,1920]">
   <node index="1" text="\u6d4b\u8bd5\u5546\u54c1" resource-id="com.xunmeng.pinduoduo:id/tv_title" class="android.widget.TextView" bounds="[14,820][523,849]" />
@@ -64,6 +67,19 @@ def test_parse_args_reads_all_explicit_options(tmp_path):
     assert args.repo_root == tmp_path
     assert args.device == "127.0.0.1:5555"
     assert args.adb_path == adb_path
+
+
+def test_script_help_runs_from_repo_root():
+    result = subprocess.run(
+        [sys.executable, str(MODULE_PATH), "--help"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0
+    assert "--brand-slug" in result.stdout
+    assert "--search-keyword" in result.stdout
 
 
 def test_capture_one_screen_writes_expected_files(tmp_path, monkeypatch):
