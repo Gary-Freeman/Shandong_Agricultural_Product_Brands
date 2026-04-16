@@ -647,3 +647,21 @@ git commit -m "test: verify pinduoduo manual capture with MuMu"
   - 首个失败测试文件：`tests/taobao/test_listing_cleaner.py`。
   - 首行错误信息：`ModuleNotFoundError: No module named 'pandas'`。
   - 备注：同一轮收集中 `tests/taobao/test_single_brand_sales_study.py` 和 `tests/taobao/test_zhangqiu_cleaner_entrypoint.py` 也因缺少 `pandas` 失败；按计划不修改淘宝文件。
+
+## MuMu 实机验证记录
+
+记录时间：2026-04-16
+
+- `adb devices -l` 中 `127.0.0.1:16384` 的状态：`device`。
+- CLI 命令：
+  - `python scripts/pinduoduo/01_capture_listings_manual.py --brand-slug zhangqiu_dacong --search-keyword 章丘大葱 --device 127.0.0.1:16384`
+- CLI 打印的 session id：`20260416_170650_zhangqiu_dacong`。
+- 生成的 session 目录：`data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/01_raw/sessions/20260416_170650_zhangqiu_dacong`。
+- 单屏采集结果：解析出 4 条商品候选。
+- 单屏证据文件：
+  - `screens/0001/screen.png`
+  - `screens/0001/window.xml`
+  - `screens/0001/ui_text_nodes.csv`
+  - `pinduoduo_listings_raw_session.csv`
+  - `data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/01_raw/pinduoduo_listings_raw.csv`
+- 单屏采集后 `pinduoduo_listings_raw.csv` 的数据行数：4。
