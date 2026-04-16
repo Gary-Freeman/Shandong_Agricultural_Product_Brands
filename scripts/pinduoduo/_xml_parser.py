@@ -11,10 +11,11 @@ TITLE_RESOURCE_ID = "com.xunmeng.pinduoduo:id/tv_title"
 
 _BOUNDS_RE = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 _PRICE_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
-_PRICE_PREFIXES = ("券后价", "限1件", "券后")
-_PRICE_SYMBOLS = ("¥", "￥")
-_HEAT_MARKERS = ("人下单", "已拼", "已抢", "全店总售")
-_SERVICE_MARKERS = ("先用后付", "坏了包赔", "限购", "限1件", "立减")
+_PRICE_PREFIXES = ("\u5238\u540e\u4ef7", "\u5238\u540e")
+_PRICE_SYMBOLS = ("\u00a5", "￥")
+_HEAT_MARKERS = ("\u4eba\u4e0b\u5355", "\u5df2\u62fc", "\u5df2\u62a2", "\u5168\u5e97\u603b\u552e")
+_SERVICE_MARKERS = ("\u5148\u7528\u540e\u4ed8", "\u574f\u4e86\u5305\u8d54", "\u9650\u8d2d", "\u96501\u4ef6", "\u7acb\u51cf")
+_LIMIT_ONE_PREFIX = "\u96501\u4ef6"
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +88,15 @@ def _same_card(title: TextNode, node: TextNode) -> bool:
     return node.left >= title.left - x_padding and node.right <= title.right + x_padding
 
 
+def _is_limit_one_price(text: str) -> bool:
+    if not text.startswith(_LIMIT_ONE_PREFIX):
+        return False
+    remainder = text[len(_LIMIT_ONE_PREFIX) :].strip()
+    if not remainder:
+        return False
+    return any(symbol in remainder for symbol in _PRICE_SYMBOLS) or bool(_PRICE_NUMBER_RE.search(remainder))
+
+
 def _classify_sections(nodes: list[TextNode]) -> tuple[str, str, str]:
     price_prefixes: list[str] = []
     price_symbol = ""
@@ -99,17 +109,26 @@ def _classify_sections(nodes: list[TextNode]) -> tuple[str, str, str]:
         matched_prefix = next((prefix for prefix in _PRICE_PREFIXES if prefix in text), "")
         has_symbol = any(symbol in text for symbol in _PRICE_SYMBOLS)
         bare_amount = _PRICE_NUMBER_RE.fullmatch(text)
-        if matched_prefix or has_symbol or bare_amount:
+        is_limit_one_price = _is_limit_one_price(text)
+
+        if matched_prefix or has_symbol or bare_amount or is_limit_one_price:
             if matched_prefix and matched_prefix not in price_prefixes:
                 price_prefixes.append(matched_prefix)
+            if is_limit_one_price and _LIMIT_ONE_PREFIX not in price_prefixes:
+                price_prefixes.append(_LIMIT_ONE_PREFIX)
             if has_symbol:
-                price_symbol = "¥"
+                price_symbol = "\u00a5"
             amount_match = re.search(r"[¥￥]\s*(\d+(?:\.\d+)?)", text)
             if amount_match:
                 price_amount = amount_match.group(1)
             elif bare_amount:
                 price_amount = bare_amount.group(0)
+            elif is_limit_one_price:
+                amount_match = _PRICE_NUMBER_RE.search(text[len(_LIMIT_ONE_PREFIX) :])
+                if amount_match:
+                    price_amount = amount_match.group(0)
             continue
+
         if any(marker in text for marker in _HEAT_MARKERS):
             if text not in heat_parts:
                 heat_parts.append(text)
