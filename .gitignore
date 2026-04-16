@@ -1,0 +1,7 @@
+# Local virtual environments and Python caches
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Large local screenshot evidence from Pinduoduo manual capture sessions
+data/brands/*/pipelines/pinduoduo/listings/01_raw/sessions/*/screens/*/screen.png
