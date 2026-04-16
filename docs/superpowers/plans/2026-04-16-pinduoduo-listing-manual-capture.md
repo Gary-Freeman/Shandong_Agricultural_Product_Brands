@@ -634,3 +634,16 @@ git commit -m "test: verify pinduoduo manual capture with MuMu"
 我在这个会话里按任务顺序实现、测试、提交。优点是上下文集中，适合你希望持续盯着每一步输出。
 
 选定执行方式后，再开始真正写采集脚本。
+
+## 验证记录
+
+记录时间：2026-04-16
+
+- `uv run --with pytest python -m pytest tests/pinduoduo -v`
+  - 结果：通过。
+  - 测试数量：37 passed。
+- `uv run --with pytest python -m pytest tests/taobao -v`
+  - 结果：未通过，收集阶段失败。
+  - 首个失败测试文件：`tests/taobao/test_listing_cleaner.py`。
+  - 首行错误信息：`ModuleNotFoundError: No module named 'pandas'`。
+  - 备注：同一轮收集中 `tests/taobao/test_single_brand_sales_study.py` 和 `tests/taobao/test_zhangqiu_cleaner_entrypoint.py` 也因缺少 `pandas` 失败；按计划不修改淘宝文件。
