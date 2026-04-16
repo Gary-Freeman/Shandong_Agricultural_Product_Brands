@@ -53,11 +53,10 @@ def _adb_error_message(command: Sequence[str], exc: subprocess.CalledProcessErro
     return f"ADB command failed: {_command_text(command)}"
 
 
-def run_adb(config: AdbConfig, args: Sequence[str]) -> str:
-    command = [str(config.adb_path), "-s", config.device, *list(args)]
+def _run_command(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
     try:
-        result = subprocess.run(
-            command,
+        return subprocess.run(
+            list(command),
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -66,22 +65,19 @@ def run_adb(config: AdbConfig, args: Sequence[str]) -> str:
         )
     except subprocess.CalledProcessError as exc:
         raise AdbError(_adb_error_message(command, exc)) from exc
+    except OSError as exc:
+        raise AdbError(f"ADB command failed to start: {_command_text(command)}: {exc}") from exc
+
+
+def run_adb(config: AdbConfig, args: Sequence[str]) -> str:
+    command = [str(config.adb_path), "-s", config.device, *list(args)]
+    result = _run_command(command)
     return result.stdout
 
 
 def check_device_online(config: AdbConfig) -> bool:
     command = [str(config.adb_path), "devices", "-l"]
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=True,
-        )
-    except subprocess.CalledProcessError:
-        return False
+    result = _run_command(command)
 
     for line in result.stdout.splitlines():
         stripped = line.strip()

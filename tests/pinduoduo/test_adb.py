@@ -85,6 +85,26 @@ def test_run_adb_wraps_process_errors(monkeypatch):
 
 
 @pytest.mark.parametrize(
+    "exc",
+    [
+        FileNotFoundError(2, "The system cannot find the file specified", r"C:\adb.exe"),
+        PermissionError(13, "Permission denied", r"C:\adb.exe"),
+        OSError(193, "%1 is not a valid Win32 application", r"C:\adb.exe"),
+    ],
+)
+def test_run_adb_wraps_os_errors(monkeypatch, exc):
+    from scripts.pinduoduo._adb import AdbConfig, AdbError, run_adb
+
+    def fake_run(*args, **kwargs):
+        raise exc
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    with pytest.raises(AdbError, match=r"adb\.exe|Permission denied|Win32 application"):
+        run_adb(AdbConfig(adb_path=Path(r"C:\adb.exe"), device="127.0.0.1:16384"), ["shell", "getprop"])
+
+
+@pytest.mark.parametrize(
     "stdout, expected",
     [
         ("List of devices attached\n127.0.0.1:16384\tdevice product:mumu model:MuMu device:emu\n", True),
@@ -104,6 +124,18 @@ def test_check_device_online_parses_device_state(monkeypatch, stdout, expected):
     monkeypatch.setattr(subprocess, "run", fake_run)
 
     assert check_device_online(AdbConfig(adb_path=Path(r"C:\adb.exe"), device="127.0.0.1:16384")) is expected
+
+
+def test_check_device_online_wraps_command_failure(monkeypatch):
+    from scripts.pinduoduo._adb import AdbConfig, AdbError, check_device_online
+
+    def fake_run(*args, **kwargs):
+        raise subprocess.CalledProcessError(1, args[0], output="list stdout", stderr="device offline? no, adb failed")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    with pytest.raises(AdbError, match=r"adb\.exe devices -l: device offline\? no, adb failed"):
+        check_device_online(AdbConfig(adb_path=Path(r"C:\adb.exe"), device="127.0.0.1:16384"))
 
 
 def test_dump_window_xml_runs_dump_then_pull(monkeypatch, tmp_path):
