@@ -11,6 +11,8 @@ TITLE_RESOURCE_ID = "com.xunmeng.pinduoduo:id/tv_title"
 
 _BOUNDS_RE = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 _PRICE_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+_PRICE_PREFIXES = ("券后价", "限1件", "券后")
+_PRICE_SYMBOLS = ("¥", "￥")
 _HEAT_MARKERS = ("人下单", "已拼", "已抢", "全店总售")
 _SERVICE_MARKERS = ("先用后付", "坏了包赔", "限购", "限1件", "立减")
 
@@ -87,24 +89,26 @@ def _same_card(title: TextNode, node: TextNode) -> bool:
 
 def _classify_sections(nodes: list[TextNode]) -> tuple[str, str, str]:
     price_prefixes: list[str] = []
-    price_symbols: list[str] = []
-    price_amounts: list[str] = []
+    price_symbol = ""
+    price_amount = ""
     heat_parts: list[str] = []
     service_parts: list[str] = []
 
     for node in sorted(nodes, key=lambda item: (item.top, item.left)):
         text = node.text
-        if text in {"券后", "券后价"}:
-            if text not in price_prefixes:
-                price_prefixes.append(text)
-            continue
-        if text in {"¥", "￥"}:
-            if text not in price_symbols:
-                price_symbols.append(text)
-            continue
-        if _PRICE_NUMBER_RE.fullmatch(text):
-            if text not in price_amounts:
-                price_amounts.append(text)
+        matched_prefix = next((prefix for prefix in _PRICE_PREFIXES if prefix in text), "")
+        has_symbol = any(symbol in text for symbol in _PRICE_SYMBOLS)
+        bare_amount = _PRICE_NUMBER_RE.fullmatch(text)
+        if matched_prefix or has_symbol or bare_amount:
+            if matched_prefix and matched_prefix not in price_prefixes:
+                price_prefixes.append(matched_prefix)
+            if has_symbol:
+                price_symbol = "¥"
+            amount_match = re.search(r"[¥￥]\s*(\d+(?:\.\d+)?)", text)
+            if amount_match:
+                price_amount = amount_match.group(1)
+            elif bare_amount:
+                price_amount = bare_amount.group(0)
             continue
         if any(marker in text for marker in _HEAT_MARKERS):
             if text not in heat_parts:
@@ -114,11 +118,19 @@ def _classify_sections(nodes: list[TextNode]) -> tuple[str, str, str]:
             if text not in service_parts:
                 service_parts.append(text)
 
-    price_text = " ".join([*price_prefixes, *price_symbols, *price_amounts]).strip()
+    price_parts = [*price_prefixes]
+    if price_symbol:
+        price_parts.append(price_symbol)
+    if price_amount:
+        price_parts.append(price_amount)
+    price_text = " ".join(price_parts).strip()
     heat_text = " | ".join(heat_parts).strip()
     service_text = " | ".join(service_parts).strip()
-
     return price_text, heat_text, service_text
+
+
+def _bounds_to_string(left: int, top: int, right: int, bottom: int) -> str:
+    return f"[{left},{top}][{right},{bottom}]"
 
 
 def extract_listing_cards(
@@ -142,7 +154,7 @@ def extract_listing_cards(
     title_nodes.sort(key=lambda node: (node.top, node.left))
 
     cards: list[dict[str, object]] = []
-    for card_index, title_node in enumerate(title_nodes):
+    for card_index, title_node in enumerate(title_nodes, start=1):
         related = [node for node in ordered_nodes if _same_card(title_node, node)]
         price_text, heat_text, service_text = _classify_sections(related)
         card_nodes = [title_node, *related]
@@ -150,7 +162,9 @@ def extract_listing_cards(
         top = min(node.top for node in card_nodes)
         right = max(node.right for node in card_nodes)
         bottom = max(node.bottom for node in card_nodes)
-        source_text = " | ".join(node.text for node in sorted(card_nodes, key=lambda item: (item.top, item.left)))
+        source_text = " | ".join(
+            node.text for node in sorted(card_nodes, key=lambda item: (item.top, item.left))
+        )
         cards.append(
             {
                 "brand_slug": brand_slug,
@@ -164,8 +178,8 @@ def extract_listing_cards(
                 "raw_heat_text": heat_text,
                 "raw_service_text": service_text,
                 "source_text": source_text,
-                "title_bounds": (title_node.left, title_node.top, title_node.right, title_node.bottom),
-                "card_bounds": (left, top, right, bottom),
+                "title_bounds": title_node.bounds,
+                "card_bounds": _bounds_to_string(left, top, right, bottom),
                 "screenshot_path": screenshot_path,
                 "xml_path": xml_path,
                 "ocr_path": ocr_path,
