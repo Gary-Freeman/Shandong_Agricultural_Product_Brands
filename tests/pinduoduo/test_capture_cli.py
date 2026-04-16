@@ -1,0 +1,171 @@
+from __future__ import annotations
+
+import csv
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+
+MODULE_PATH = Path(__file__).resolve().parents[2] / "scripts/pinduoduo/01_capture_listings_manual.py"
+SAMPLE_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" bounds="[0,0][1080,1920]">
+  <node index="1" text="\u6d4b\u8bd5\u5546\u54c1" resource-id="com.xunmeng.pinduoduo:id/tv_title" class="android.widget.TextView" bounds="[14,820][523,849]" />
+  <node index="2" text="\u00a5" resource-id="com.xunmeng.pinduoduo:id/pdd" class="android.widget.TextView" bounds="[16,904][29,928]" />
+  <node index="3" text="7" resource-id="com.xunmeng.pinduoduo:id/pdd" class="android.widget.TextView" bounds="[31,894][48,931]" />
+  <node index="4" text="\u5168\u5e97\u603b\u552e394\u4e07+\u4ef6" resource-id="com.xunmeng.pinduoduo:id/pdd" class="android.widget.TextView" bounds="[82,898][280,927]" />
+</node></hierarchy>
+"""
+
+
+def load_cli_module():
+    spec = importlib.util.spec_from_file_location("tests.pinduoduo.test_capture_cli__module", MODULE_PATH)
+    assert spec is not None
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_parse_args_uses_default_device_and_repo_root():
+    module = load_cli_module()
+
+    args = module.parse_args(["--brand-slug", "zhangqiu_dacong", "--search-keyword", "\u7ae0\u4e18\u5927\u8471"])
+
+    assert args.brand_slug == "zhangqiu_dacong"
+    assert args.search_keyword == "\u7ae0\u4e18\u5927\u8471"
+    assert args.repo_root == Path(".")
+    assert args.device == module.DEFAULT_DEVICE
+    assert args.adb_path is None
+
+
+def test_parse_args_reads_all_explicit_options(tmp_path):
+    module = load_cli_module()
+    adb_path = tmp_path / "adb.exe"
+
+    args = module.parse_args(
+        [
+            "--brand-slug",
+            "zhangqiu_dacong",
+            "--search-keyword",
+            "\u7ae0\u4e18\u5927\u8471",
+            "--repo-root",
+            str(tmp_path),
+            "--device",
+            "127.0.0.1:5555",
+            "--adb-path",
+            str(adb_path),
+        ]
+    )
+
+    assert args.brand_slug == "zhangqiu_dacong"
+    assert args.search_keyword == "\u7ae0\u4e18\u5927\u8471"
+    assert args.repo_root == tmp_path
+    assert args.device == "127.0.0.1:5555"
+    assert args.adb_path == adb_path
+
+
+def test_capture_one_screen_writes_expected_files(tmp_path, monkeypatch):
+    module = load_cli_module()
+    from scripts.pinduoduo._adb import AdbConfig
+    from scripts.pinduoduo._listing_session import create_session
+
+    session = create_session(
+        repo_root=tmp_path,
+        brand_slug="zhangqiu_dacong",
+        search_keyword="\u7ae0\u4e18\u5927\u8471",
+        device="127.0.0.1:16384",
+        adb_path="C:/adb.exe",
+        now_text="20260416_142000",
+    )
+    adb_config = AdbConfig(adb_path=Path("C:/adb.exe"), device="127.0.0.1:16384")
+    screen_dir = session.screens_root / "0001"
+    xml_path = screen_dir / "window.xml"
+    screenshot_path = screen_dir / "screen.png"
+
+    calls: list[tuple[str, Path]] = []
+
+    def fake_capture_screenshot(config, output_path):
+        calls.append(("screen", Path(output_path)))
+        output_path = Path(output_path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_bytes(b"png-bytes")
+        return output_path
+
+    def fake_dump_window_xml(config, output_path):
+        calls.append(("xml", Path(output_path)))
+        output_path = Path(output_path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(SAMPLE_XML, encoding="utf-8")
+        return output_path
+
+    monkeypatch.setattr(module, "capture_screenshot", fake_capture_screenshot)
+    monkeypatch.setattr(module, "dump_window_xml", fake_dump_window_xml)
+
+    count = module.capture_one_screen(session=session, adb_config=adb_config, screen_index=1)
+
+    assert count == 1
+    assert calls == [("screen", screenshot_path), ("xml", xml_path)]
+    assert screenshot_path.exists()
+    assert xml_path.exists()
+    assert (screen_dir / "ui_text_nodes.csv").exists()
+    assert session.session_csv_path.exists()
+    assert session.brand_raw_csv_path.exists()
+
+    session_rows = list(csv.DictReader(session.session_csv_path.open(encoding="utf-8-sig")))
+    brand_rows = list(csv.DictReader(session.brand_raw_csv_path.open(encoding="utf-8-sig")))
+    assert len(session_rows) == 1
+    assert len(brand_rows) == 1
+    assert session_rows[0]["raw_title"] == "\u6d4b\u8bd5\u5546\u54c1"
+    assert session_rows[0]["raw_price_text"] == "\u00a5 7"
+    assert brand_rows[0]["session_id"] == session.session_id
+
+
+def test_run_interactive_raises_when_device_is_offline(monkeypatch):
+    module = load_cli_module()
+    args = SimpleNamespace(
+        repo_root=Path("."),
+        brand_slug="zhangqiu_dacong",
+        search_keyword="\u7ae0\u4e18\u5927\u8471",
+        device="127.0.0.1:16384",
+        adb_path=None,
+    )
+
+    monkeypatch.setattr(module, "resolve_adb_path", lambda adb_path=None: Path("C:/adb.exe"))
+    monkeypatch.setattr(module, "check_device_online", lambda config: False)
+
+    with pytest.raises(SystemExit, match="\u8bbe\u5907\u4e0d\u5728\u7ebf"):
+        module.run_interactive(args)
+
+
+def test_run_interactive_captures_one_screen_then_exits(monkeypatch, tmp_path, capsys):
+    module = load_cli_module()
+    session = SimpleNamespace(root=tmp_path / "session", session_id="session-1")
+    session.root.mkdir(parents=True, exist_ok=True)
+
+    args = SimpleNamespace(
+        repo_root=tmp_path,
+        brand_slug="zhangqiu_dacong",
+        search_keyword="\u7ae0\u4e18\u5927\u8471",
+        device="127.0.0.1:16384",
+        adb_path=None,
+    )
+
+    captured = {"calls": []}
+
+    monkeypatch.setattr(module, "resolve_adb_path", lambda adb_path=None: Path("C:/adb.exe"))
+    monkeypatch.setattr(module, "check_device_online", lambda config: True)
+    monkeypatch.setattr(module, "create_session", lambda **kwargs: session)
+    monkeypatch.setattr(module, "capture_one_screen", lambda **kwargs: captured["calls"].append(kwargs) or 3)
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+
+    inputs = iter(["", "q"])
+    module.run_interactive(args)
+
+    out = capsys.readouterr().out
+    assert "\u786e\u8ba4\u6a21\u62df\u5668\u5df2\u505c\u7559\u5728\u62fc\u591a\u591a\u5546\u54c1\u5217\u8868\u9875" in out
+    assert "\u672c\u5c4f\u89e3\u6790\u51fa 3 \u6761\u5546\u54c1\u5019\u9009" in out
+    assert "session-1" in out or str(session.root) in out
+    assert len(captured["calls"]) == 1
+    assert captured["calls"][0]["screen_index"] == 1
