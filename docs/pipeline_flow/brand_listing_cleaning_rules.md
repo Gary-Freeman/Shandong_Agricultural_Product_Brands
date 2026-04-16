@@ -4,7 +4,7 @@
 
 ## 共同规则
 
-所有品牌列表清洗都保留三类输出：
+拼多多当前保留三类输出：
 
 ```text
 <platform>_cleaned_full.csv
@@ -24,7 +24,18 @@ cleaned_full
 └─ exclude_reason 非空   -> exclusion_sample
 ```
 
+淘宝当前保留两类输出：
+
+```text
+taobao_cleaned_full.csv
+taobao_analysis_sample.csv
+```
+
+淘宝清洗脚本目前没有单独输出 `taobao_exclusion_sample.csv`。被排除记录仍保留在 `taobao_cleaned_full.csv` 中，可以通过诊断字段回看。
+
 ### 标题和价格标准化
+
+拼多多列表页使用：
 
 标题清洗生成两个字段：
 
@@ -42,7 +53,15 @@ cleaned_full
 normalized_price = missing_price
 ```
 
+淘宝列表页使用：
+
+- `产品名称`：清理空白后用于标题关键词判断。
+- `产品价格` -> `price_num`：提取数字价格。
+- `付款人数` -> `sales_num_processed`：将 `1万人付款`、`356+人付款` 等文本估算成数值。
+
 ### 去重规则
+
+#### 拼多多
 
 列表页阶段没有稳定商品 ID 时，使用：
 
@@ -72,24 +91,55 @@ exclude_reason = duplicate
 
 这两条在列表页阶段视为两个候选记录，后续有详情页商品 ID 后再合并。
 
+#### 淘宝
+
+淘宝列表页优先使用商品 ID 去重：
+
+```text
+item_key = 商品id
+```
+
+如果 `商品id` 为空，则尝试从 `商品链接` 中解析：
+
+```text
+id=<商品id>
+```
+
+有 `item_key` 的记录按 `item_key` 去重，保留第一次出现的记录。没有 `item_key` 的记录退回到：
+
+```text
+fallback_key = 产品名称 + "||" + 店铺名称 + "||" + 产品价格
+```
+
+淘宝去重目前不产生 `duplicate` 排除样本，而是在 `taobao_cleaned_full.csv` 生成前直接折叠重复记录。
+
 ### 排除原因
 
-当前统一使用这三类：
+拼多多当前统一使用这三类：
 
 - `missing_required_product_keyword`：缺少必需产品词。
 - `missing_required_geo_keyword`：缺少必需地域词。
 - `duplicate`：重复曝光记录。
 
+淘宝当前不输出 `exclude_reason` 字段。分析样本之外的记录，需要通过这些诊断字段判断原因：
+
+- `is_relevant_title`
+- `sales_gt_min` 或品牌别名字段，例如 `sales_gt_10`
+- `is_seed`
+- `is_other_scallion_type`
+
 ## 章丘大葱
 
-当前拼多多实现：
+### 拼多多列表清洗
+
+当前实现：
 
 ```text
 scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py
 scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py
 ```
 
-### 进入分析样本的条件
+#### 进入分析样本的条件
 
 标题必须同时满足：
 
@@ -111,7 +161,7 @@ scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py
 is_relevant_title = has_dacong and (has_shandong or has_zhangqiu or has_jinan)
 ```
 
-### 诊断字段
+#### 诊断字段
 
 ```text
 has_dacong
@@ -131,20 +181,102 @@ is_seed_or_growing_material
 
 第一版只做诊断，不单独排除。也就是说，`山东大葱种子` 这类标题会进入分析样本，但会被标记出来，方便后续按研究目的再剔除。
 
-### 当前口径说明
+#### 当前口径说明
 
 这个口径偏保守：必须有 `大葱`，并且必须有 `山东/章丘/济南` 其中之一。这样可以排除大量无关蔬菜和外地大葱，但可能会误杀少量没有写地域词的相关商品。
 
+### 淘宝列表清洗
+
+当前实现：
+
+```text
+scripts/taobao/_listing_cleaner.py
+scripts/taobao/02_clean_zhangqiu_dacong_listings.py
+```
+
+当前配置：
+
+```text
+keyword_a = 章丘
+keyword_b = 大葱
+exact_phrase = 章丘大葱
+min_sales = 10
+keyword_a_alias = has_zhangqiu
+keyword_b_alias = has_dacong
+sales_flag_alias = sales_gt_10
+exclude_seed_from_sample = False
+exclude_other_scallion_type_from_sample = False
+```
+
+进入 `taobao_analysis_sample.csv` 的条件：
+
+```text
+is_relevant_title == 1
+sales_gt_10 == 1
+```
+
+其中：
+
+```text
+is_relevant_title = has_zhangqiu and has_dacong
+sales_gt_10 = sales_num_processed > 10
+```
+
+淘宝章丘大葱当前是宽口径：`is_seed` 和 `is_other_scallion_type` 只作为诊断标签，不从分析样本中排除。
+
+`is_seed` 命中：
+
+```text
+种子 / 种苗 / 种籽 / 葱苗 / 苗子 / 葱根 / 葱秧 / 育苗 / 带根 / 根苗 / 菜籽 / 籽种
+```
+
+`is_other_scallion_type` 命中：
+
+```text
+鸡腿葱 / 羊角葱 / 小香葱 / 沙葱
+```
+
+典型保留：
+
+```text
+山东章丘大葱新鲜铁杆大葱
+章丘大葱礼盒装甜脆鲜葱
+章丘大葱种子四季高产
+章丘鸡腿葱脆甜新鲜
+```
+
+典型排除：
+
+```text
+山东大葱新鲜直发
+```
+
+排除原因是标题缺少 `章丘`，即 `is_relevant_title == 0`。
+
+淘宝销量估算规则：
+
+- `1万人付款` 估算为 `15000`。
+- `1.2万+人付款` 估算为 `12500`。
+- `356+人付款` 估算为 `406`。
+- `89+人付款` 估算为 `89`。
+- `356人付款` 估算为 `356`。
+
+当前口径说明：
+
+淘宝章丘大葱样本受 `付款人数` 影响，低于或等于 10 的商品不会进入 `analysis_sample`。这是为了让淘宝分析样本更偏向有交易信号的商品；拼多多当前列表页暂未解析同等稳定的销量字段，所以拼多多规则没有这个销量门槛。
+
 ## 莱芜黑猪
 
-当前拼多多实现：
+### 拼多多列表清洗
+
+当前实现：
 
 ```text
 scripts/pinduoduo/_laiwu_heizhu_listing_cleaner.py
 scripts/pinduoduo/02_clean_laiwu_heizhu_listings.py
 ```
 
-### 进入分析样本的条件
+#### 进入分析样本的条件
 
 标题必须同时满足：
 
@@ -166,7 +298,7 @@ scripts/pinduoduo/02_clean_laiwu_heizhu_listings.py
 is_relevant_title = has_required_geo and has_required_product
 ```
 
-### 诊断字段
+#### 诊断字段
 
 ```text
 has_laiwu
@@ -181,7 +313,7 @@ has_required_product
 is_relevant_title
 ```
 
-### 当前口径说明
+#### 当前口径说明
 
 莱芜黑猪第一版采用相对宽的“莱芜黑猪相关商品”口径：
 
@@ -212,6 +344,17 @@ is_relevant_title
 
 其中 `山东特产风干香肠` 属于待详情页复核样本，不代表最终一定纳入品牌分析。
 
+### 淘宝列表清洗
+
+当前尚未实现莱芜黑猪淘宝专用清洗脚本。
+
+后续实现时，建议以本品牌拼多多规则为起点，并参考淘宝章丘大葱的这些平台侧机制：
+
+- 优先用 `商品id` 或 `商品链接` 中的 `id` 去重。
+- 没有商品 ID 时，用 `产品名称 + 店铺名称 + 产品价格` 兜底去重。
+- 保留 `sales_num_processed`，并根据研究目的决定是否设置销量门槛。
+- 先输出 `taobao_cleaned_full.csv` 和 `taobao_analysis_sample.csv`；如需要质检排除原因，再补 `taobao_exclusion_sample.csv`。
+
 ## 迁移到其它平台时
 
 其它平台采集只要能提供类似字段，就可以套用同一套品牌规则：
@@ -229,10 +372,12 @@ capture_time
 
 迁移时优先保持：
 
-1. 标题关键词规则一致。
-2. 价格解析和 `missing_price` 口径一致。
-3. `analysis_sample / exclusion_sample / cleaned_full` 三类输出一致。
-4. `exclude_reason` 取值一致。
+1. 同品牌标题关键词规则尽量一致。
+2. 平台能提供商品 ID 时，优先使用平台商品 ID 去重。
+3. 没有商品 ID 时，再使用标题、店铺、价格等列表页字段兜底。
+4. 价格解析和缺失价格口径尽量一致。
+5. `analysis_sample` 和 `cleaned_full` 输出职责一致。
+6. 如果输出 `exclusion_sample`，`exclude_reason` 取值尽量一致。
 
 如果新平台能拿到商品 ID、商品链接、店铺 ID，去重规则应优先升级为：
 
@@ -267,5 +412,6 @@ normalized_title + normalized_price
 
 ```powershell
 uv run --group dev python -m pytest tests/pinduoduo -v
+uv run --group dev python -m pytest tests/taobao -v
 uv run --group dev python -m pytest tests -v
 ```
