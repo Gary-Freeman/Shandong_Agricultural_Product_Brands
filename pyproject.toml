@@ -1,0 +1,13 @@
+[project]
+name = "shandong-agricultural-product-brands"
+version = "0.1.0"
+description = "Brand-level data pipelines for Shandong agricultural product e-commerce analysis."
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0",
+]
