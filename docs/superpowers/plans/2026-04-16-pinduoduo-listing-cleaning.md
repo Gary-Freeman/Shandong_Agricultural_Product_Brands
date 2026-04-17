@@ -14,7 +14,7 @@
 
 Create:
 
-- `scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py`: reusable cleaning functions and `build_clean_outputs`.
+- `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings_core.py`: reusable cleaning functions and `build_clean_outputs`.
 - `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`: CLI entry point with default brand raw/clean paths.
 - `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py`: unit tests for relevance, price parsing, dedupe, and output files.
 - `tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py`: CLI tests for direct execution and argument/path handling.
@@ -25,7 +25,7 @@ Do not modify `01_raw` data or capture scripts while implementing the cleaner.
 
 **Files:**
 
-- Create: `scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py`
+- Create: `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings_core.py`
 - Create: `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py`
 
 - [ ] **Step 1: Write failing cleaner tests**
@@ -35,16 +35,16 @@ Create `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py` with tests cove
 ```python
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 
 import pandas as pd
 
-from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import (
-    build_clean_outputs,
-    clean_text,
-    normalize_title,
-    parse_price,
-)
+core = importlib.import_module("scripts.pinduoduo.02_clean_zhangqiu_dacong_listings_core")
+build_clean_outputs = core.build_clean_outputs
+clean_text = core.clean_text
+normalize_title = core.normalize_title
+parse_price = core.parse_price
 
 
 def test_parse_price_supports_pinduoduo_price_forms():
@@ -186,9 +186,9 @@ Run:
 uv run --group dev python -m pytest tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py -v
 ```
 
-Expected: fail because `scripts.pinduoduo._zhangqiu_dacong_listing_cleaner` does not exist.
+Expected: fail because `scripts.pinduoduo.02_clean_zhangqiu_dacong_listings_core` does not exist.
 
-- [ ] **Step 3: Implement `_listing_cleaner.py`**
+- [ ] **Step 3: Implement `02_clean_zhangqiu_dacong_listings_core.py`**
 
 Implement these public functions:
 
@@ -246,7 +246,7 @@ Expected: all tests pass.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py
+git add scripts/pinduoduo/02_clean_zhangqiu_dacong_listings_core.py tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py
 git commit -m "feat: add pinduoduo listing cleaner"
 ```
 

@@ -135,7 +135,7 @@ fallback_key = 产品名称 + "||" + 店铺名称 + "||" + 产品价格
 当前实现：
 
 ```text
-scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py
+scripts/pinduoduo/02_clean_zhangqiu_dacong_listings_core.py
 scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py
 ```
 
@@ -272,7 +272,7 @@ sales_gt_10 = sales_num_processed > 10
 当前实现：
 
 ```text
-scripts/pinduoduo/_laiwu_heizhu_listing_cleaner.py
+scripts/pinduoduo/02_clean_laiwu_heizhu_listings_core.py
 scripts/pinduoduo/02_clean_laiwu_heizhu_listings.py
 ```
 
@@ -354,6 +354,266 @@ is_relevant_title
 - 没有商品 ID 时，用 `产品名称 + 店铺名称 + 产品价格` 兜底去重。
 - 保留 `sales_num_processed`，并根据研究目的决定是否设置销量门槛。
 - 先输出 `taobao_cleaned_full.csv` 和 `taobao_analysis_sample.csv`；如需要质检排除原因，再补 `taobao_exclusion_sample.csv`。
+
+## 黄岛蓝莓
+
+### 拼多多列表清洗
+
+当前实现：
+
+```text
+scripts/pinduoduo/02_clean_huangdao_lanmei_listings_core.py
+scripts/pinduoduo/02_clean_huangdao_lanmei_listings.py
+```
+
+#### 进入分析样本的条件
+
+标题必须同时满足：
+
+1. 产品词至少命中一个：
+
+```text
+蓝莓 / 蓝梅
+```
+
+2. 地域词至少命中一个：
+
+```text
+黄岛 / 青岛 / 山东
+```
+
+3. 不命中种植材料词：
+
+```text
+蓝莓苗 / 蓝梅苗 / 树苗 / 盆栽 / 果树 / 地栽 / 带花带果 / 带果发货 / 花盆栽 / 当年结果
+```
+
+4. 不命中明显外地产地强锚点：
+
+```text
+云南 / 丹东 / 长白山 / 辽宁 / 红河 / 玉溪 / 大兴安岭 / 小兴安岭 / 秘鲁 / 智利 / 进口
+```
+
+判断公式：
+
+```text
+is_relevant_title =
+  has_required_product
+  and has_required_geo
+  and not is_seed_or_growing_material
+  and not has_other_origin
+```
+
+#### 诊断字段
+
+```text
+has_lanmei
+has_lanmei_alt
+has_required_product
+has_huangdao
+has_qingdao
+has_shandong
+has_required_geo
+has_fresh_fruit_signal
+is_seed_or_growing_material
+is_processed_product
+has_other_origin
+is_relevant_title
+```
+
+`is_processed_product` 命中：
+
+```text
+蓝莓干 / 蓝梅干 / 果干 / 干果 / 果酱 / 饮料 / 原浆 / 果汁
+```
+
+加工类蓝莓商品不因 `is_processed_product = 1` 被排除。也就是说，`山东蓝莓干`、`青岛蓝莓果酱`、`黄岛蓝莓饮料` 这类标题只要满足产品词和地域词，并且没有外地产地强锚点或种植材料词，就可以进入 `analysis_sample`。
+
+#### 排除原因
+
+黄岛蓝莓当前使用这些 `exclude_reason`：
+
+```text
+missing_required_product_keyword
+other_origin
+missing_required_geo_keyword
+seed_or_growing_material
+duplicate
+```
+
+优先级为：
+
+1. 缺少蓝莓/蓝梅产品词。
+2. 命中明显外地产地强锚点。
+3. 缺少黄岛/青岛/山东地域词。
+4. 命中蓝莓苗、盆栽、果树等种植材料词。
+5. 通过标题和价格近似去重后被丢弃的重复记录。
+
+#### 当前口径说明
+
+黄岛蓝莓第一版采用“宽地域锚点 + 明确排除项”的口径。原因是拼多多搜索结果中标题很少直接写 `黄岛`，但会出现 `青岛` 或 `山东`，如果强制要求 `黄岛` 会误杀大量潜在相关样本。
+
+典型保留：
+
+```text
+山东青岛蓝莓当季鲜果颗大果粉足酸甜
+山东花香蓝莓鲜果当季高山现摘新鲜水果
+F6青岛蓝莓大果现摘现发新鲜直达
+山东蓝莓干独立包装酸甜零食
+青岛蓝莓原浆果汁饮料125ml
+黄岛蓝莓果酱无添加早餐面包涂抹酱
+```
+
+典型排除：
+
+```text
+云南蓝莓新鲜水果当季鲜果
+丹东蓝莓新鲜大蓝莓
+长白山野生蓝梅干
+山东青岛蓝莓苗果树当年结果盆栽
+蓝莓鲜果大果顺丰包邮
+```
+
+其中 `蓝莓鲜果大果顺丰包邮` 因缺少 `黄岛/青岛/山东` 地域词被排除；如果后续通过详情页或店铺信息证明其产地相关，再在详情页阶段补充复核。
+
+### 淘宝列表清洗
+
+当前尚未实现黄岛蓝莓淘宝专用清洗脚本。
+
+后续实现时，建议沿用本品牌拼多多口径，但优先使用淘宝商品 ID 去重，并结合淘宝列表页的店铺、发货地、付款人数等字段进一步复核地域和商品形态。
+
+## 博山猕猴桃
+
+### 拼多多列表清洗
+
+当前实现：
+```text
+scripts/pinduoduo/02_clean_boshan_mihoutao_listings_core.py
+scripts/pinduoduo/02_clean_boshan_mihoutao_listings.py
+```
+
+本批数据来自截图 OCR 回收，不使用已污染的 XML raw：
+```text
+data/brands/boshan_mihoutao/pipelines/pinduoduo/listings/01_raw/ocr_recovered/<session_id>/pinduoduo_listings_raw_ocr.csv
+```
+
+默认入口会优先选择最新的 `ocr_recovered/*/pinduoduo_listings_raw_ocr.csv`；没有 OCR 回收文件时才回退到常规 `01_raw/pinduoduo_listings_raw.csv`。
+
+当前额外输出一个人工复核样本：
+```text
+pinduoduo_review_sample.csv
+```
+
+#### 进入分析样本的条件
+
+标题必须同时满足：
+
+1. 产品信号至少命中一个：
+```text
+猕猴桃 / 奇异果 / 猕猴 / 碧玉
+```
+
+其中 `猕猴` 用于兼容 OCR 截断，例如 `正宗绿心猕猴`。`徐香` 只作为诊断字段，不作为产品保留信号。
+
+2. 地域或地方品种信号至少命中一个：
+```text
+博山 / 淄博 / 山东 / 碧玉
+```
+
+`碧玉` 视为淄博/博山地方品种锚点；即使标题没有完整识别出 `猕猴桃`，只要命中 `碧玉` 且没有排除项，也可以进入分析样本。
+
+3. 不命中苗木/种植材料词：
+```text
+树苗 / 果苗 / 苗木 / 猕猴桃苗 / 桃苗 / 苗公 / 苗母 / 嫁接 / 带花苞 / 花苞 / 带土 / 带叶 / 公母 / 同株 / 爬藤 / 当年结果 / 盆栽
+```
+
+4. 不命中明确外地产地或外地品种强锚点：
+```text
+陕西 / 周至 / 眉县 / 蒲江 / 修文 / 四川 / 贵州 / 泰山 / 天星 / 红阳 / 金艳 / 海沃德
+```
+
+5. 不命中 `徐香`。
+
+`徐香` 是强排除项；即使标题同时出现 `山东` 或 `猕猴桃`，也不进入 `analysis_sample`。
+
+判断公式：
+```text
+is_relevant_title =
+  has_required_product
+  and has_required_geo
+  and not is_seed_or_growing_material
+  and not has_other_origin
+  and not has_xuxiang
+  and not is_ocr_noise_or_promo_only
+```
+
+#### 诊断字段
+
+```text
+has_mihoutao
+has_qiyiguo
+has_mihou_truncated
+has_green_heart
+has_red_heart
+has_biyu
+has_xuxiang
+has_required_product
+has_boshan
+has_zibo
+has_shandong
+has_required_geo
+has_fresh_fruit_signal
+is_seed_or_growing_material
+has_other_origin
+is_ocr_noise_or_promo_only
+is_relevant_title
+```
+
+#### 排除原因
+
+博山猕猴桃当前使用这些 `exclude_reason`：
+```text
+seed_or_growing_material
+other_origin
+xuxiang_variety
+ocr_noise_or_promo_only
+missing_required_product_keyword
+missing_required_geo_keyword
+duplicate
+```
+
+优先级为：
+1. 命中树苗、果苗、嫁接、带花苞等种植材料词。
+2. 命中 `徐香`。
+3. 命中陕西、周至、眉县等外地产地强锚点。
+4. 标题基本只有促销或 OCR 噪声。
+5. 缺少产品信号。
+6. 缺少地域/地方品种信号。
+7. 重复记录。
+
+#### 当前口径说明
+
+这个口径偏保守，尤其适用于 OCR 回收数据。它会保留明确的博山碧玉样本，例如：
+```text
+博山碧玉绿心猕猴桃当季
+实惠新鲜现摘博山碧玉绿
+```
+
+会排除：
+```text
+正宗徐香绿心猕猴桃
+山东徐香绿心猕猴桃新鲜现摘
+正宗陕西绿心猕猴桃香甜
+奇异耐寒绿心南北方嫁接 博山爬藤一号果苗猕猴桃
+【甜爆了】 夏日优惠
+```
+
+`pinduoduo_review_sample.csv` 用于人工查看 OCR 截断但可能有研究价值的行，例如只有鲜果信号、产品信号或地域信号不完整的标题。它不进入正式分析样本。
+
+### 淘宝列表清洗
+
+当前尚未实现博山猕猴桃淘宝专用清洗脚本。
+后续实现时，建议沿用本品牌拼多多规则，但优先使用淘宝商品 ID 去重，并结合发货地、店铺信息、销量字段复核 OCR/标题阶段无法确认的地域归属。
 
 ## 迁移到其它平台时
 

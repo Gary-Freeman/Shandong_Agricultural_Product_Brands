@@ -172,7 +172,7 @@ data/brands/<brand_slug>/pipelines/pinduoduo/listings/02_clean/
 
 ```text
 scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py
-scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py
+scripts/pinduoduo/02_clean_zhangqiu_dacong_listings_core.py
 ```
 
 CLI 参数：

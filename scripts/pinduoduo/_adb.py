@@ -75,6 +75,12 @@ def run_adb(config: AdbConfig, args: Sequence[str]) -> str:
     return result.stdout
 
 
+def connect_device(config: AdbConfig) -> str:
+    command = [str(config.adb_path), "connect", config.device]
+    result = _run_command(command)
+    return result.stdout
+
+
 def check_device_online(config: AdbConfig) -> bool:
     command = [str(config.adb_path), "devices", "-l"]
     result = _run_command(command)
@@ -100,8 +106,27 @@ def dump_window_xml(
 ) -> Path:
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = output_path.with_suffix(f"{output_path.suffix}.tmp")
+
+    output_path.unlink(missing_ok=True)
+    temp_path.unlink(missing_ok=True)
+
+    run_adb(config, ["shell", "rm", "-f", remote_path])
     run_adb(config, ["shell", "uiautomator", "dump", remote_path])
-    run_adb(config, ["pull", remote_path, str(output_path)])
+    try:
+        run_adb(config, ["shell", "ls", "-l", remote_path])
+    except AdbError as exc:
+        raise AdbError(
+            f"uiautomator dump did not create {remote_path}; refusing to reuse a stale XML dump."
+        ) from exc
+
+    run_adb(config, ["pull", remote_path, str(temp_path)])
+    xml_text = temp_path.read_text(encoding="utf-8", errors="replace")
+    if "<hierarchy" not in xml_text:
+        temp_path.unlink(missing_ok=True)
+        raise AdbError(f"Pulled XML dump from {remote_path} does not contain a hierarchy root.")
+
+    temp_path.replace(output_path)
     return output_path
 
 
@@ -115,3 +140,27 @@ def capture_screenshot(
     run_adb(config, ["shell", "screencap", "-p", remote_path])
     run_adb(config, ["pull", remote_path, str(output_path)])
     return output_path
+
+
+def swipe_up(
+    config: AdbConfig,
+    *,
+    distance_px: int,
+    duration_ms: int,
+    start_x: int = 540,
+    start_y: int = 1450,
+) -> str:
+    end_y = max(0, start_y - int(distance_px))
+    return run_adb(
+        config,
+        [
+            "shell",
+            "input",
+            "swipe",
+            str(int(start_x)),
+            str(int(start_y)),
+            str(int(start_x)),
+            str(end_y),
+            str(int(duration_ms)),
+        ],
+    )

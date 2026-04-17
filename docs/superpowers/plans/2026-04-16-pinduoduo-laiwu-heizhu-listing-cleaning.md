@@ -13,7 +13,7 @@
 ### Task 1: 莱芜黑猪清洗 helper
 
 **Files:**
-- Create: `scripts/pinduoduo/_laiwu_heizhu_listing_cleaner.py`
+- Create: `scripts/pinduoduo/02_clean_laiwu_heizhu_listings_core.py`
 - Create: `tests/pinduoduo/test_laiwu_heizhu_listing_cleaner.py`
 
 - [ ] **Step 1: Write failing tests**
@@ -35,7 +35,7 @@ Run:
 uv run --group dev python -m pytest tests/pinduoduo/test_laiwu_heizhu_listing_cleaner.py -q
 ```
 
-Expected: fail because `scripts.pinduoduo._laiwu_heizhu_listing_cleaner` does not exist.
+Expected: fail because `scripts.pinduoduo.02_clean_laiwu_heizhu_listings_core` does not exist.
 
 - [ ] **Step 3: Implement helper**
 
@@ -105,7 +105,7 @@ Expected: fail because `scripts/pinduoduo/02_clean_laiwu_heizhu_listings.py` doe
 
 - [ ] **Step 3: Implement CLI**
 
-结构对齐 `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`，但导入 `scripts.pinduoduo._laiwu_heizhu_listing_cleaner`，并限制 `--brand-slug laiwu_heizhu`。
+结构对齐 `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`，但导入 `scripts.pinduoduo.02_clean_laiwu_heizhu_listings_core`，并限制 `--brand-slug laiwu_heizhu`。
 
 - [ ] **Step 4: Verify CLI tests pass**
 
