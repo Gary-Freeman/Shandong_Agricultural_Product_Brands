@@ -5,3 +5,7 @@ __pycache__/
 
 # Large local screenshot evidence from Pinduoduo manual capture sessions
 data/brands/*/pipelines/pinduoduo/listings/01_raw/sessions/*/screens/*/screen.png
+
+# Local-only reference repos and scratch outputs
+references/
+tmp_clean_test/

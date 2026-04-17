@@ -615,6 +615,430 @@ duplicate
 当前尚未实现博山猕猴桃淘宝专用清洗脚本。
 后续实现时，建议沿用本品牌拼多多规则，但优先使用淘宝商品 ID 去重，并结合发货地、店铺信息、销量字段复核 OCR/标题阶段无法确认的地域归属。
 
+## 峄城石榴
+
+### 拼多多列表清洗
+
+当前实现：
+
+```text
+scripts/pinduoduo/02_clean_yicheng_shiliu_listings_core.py
+scripts/pinduoduo/02_clean_yicheng_shiliu_listings.py
+```
+
+输入使用常规人工滑动采集得到的列表页 raw：
+
+```text
+data/brands/yicheng_shiliu/pipelines/pinduoduo/listings/01_raw/pinduoduo_listings_raw.csv
+```
+
+输出保持和其它品牌一致：
+
+```text
+pinduoduo_cleaned_full.csv
+pinduoduo_analysis_sample.csv
+pinduoduo_exclusion_sample.csv
+pinduoduo_review_sample.csv
+```
+
+#### 进入分析样本的条件
+
+峄城石榴第一版使用“宽纳入地方加工品，严剔除苗木和外地来源”的口径。标题进入 `analysis_sample` 需要同时满足：
+
+1. 命中石榴产品或本地产业链信号：
+
+```text
+石榴 / 石榴汁 / 石榴酒 / 果酒 / 红酒 / NFC果汁 / 饮料 / 气泡饮料 / 石榴岩茶 / 石榴乌龙茶 / 石榴酥 / 石榴煎饼
+```
+
+2. 命中峄城/枣庄地域或本地企业/产业信号：
+
+```text
+峄城 / 枣庄 / 美果来 / 亚太 / 榴城庄 / 益正元 / 冠世榴园 / 大马牙
+```
+
+其中 `美果来` 是强保留信号。已确认它是峄城本地石榴加工企业，因此标题只要包含 `美果来`，就同时补足产品信号和地域/产业信号；除非标题命中明确无关商品，否则进入分析样本。
+
+3. 不命中苗木/种植材料：
+
+```text
+树苗 / 果树 / 石榴树 / 石榴苗 / 苗木 / 盆栽 / 庭院 / 地栽 / 嫁接 / 带土 / 带叶 / 当年结果 / 老桩 / 耐寒 / 抗冻 / 南北方种植 / 种子 / 种植
+```
+
+苗木和种植材料是强剔除项。即使标题同时出现 `山东枣庄` 或 `大马牙`，只要卖的是树苗、盆栽、庭院果树或种植材料，也不进入分析样本。
+
+4. 不命中排他性外地来源。当前外地来源词包括：
+
+```text
+新疆 / 和田 / 喀什 / 陕西 / 临潼 / 蒙阳 / 河阴 / 泰山 / 皮亚曼 / 会理 / 蒙自 / 广西 / 四川 / 云南
+```
+
+如果标题同时有强本地信号，例如 `枣庄峄城突尼斯软籽石榴鲜果`，外地品种词不直接剔除；但没有本地信号的 `陕西临潼软籽甜石榴`、`新疆和田喀什石榴` 会剔除。
+
+5. 不命中明显无关商品词，例如：
+
+```text
+芒果干 / 饼干 / 王老吉 / 扒鸡 / 垃圾袋 / 鼠标垫 / 鞋袜 / 指甲剪 / 哈密瓜 / 六味地黄 / 衣服玩具日用品
+```
+
+判断公式：
+
+```text
+is_relevant_title =
+  has_required_product
+  and has_required_geo
+  and not is_seed_or_growing_material
+  and not has_other_origin
+  and not is_noise_or_unrelated_product
+```
+
+#### 诊断字段
+
+```text
+has_shiliu
+has_meiguolai
+has_local_company_signal
+has_required_product
+has_yicheng
+has_zaozhuang
+has_shandong
+has_required_geo
+has_fresh_fruit_signal
+is_processed_product
+product_form
+is_seed_or_growing_material
+has_other_origin
+is_noise_or_unrelated_product
+is_relevant_title
+```
+
+`product_form` 当前取值：
+
+```text
+juice
+wine
+tea
+snack
+fresh
+unknown
+```
+
+其中 `juice` 包括石榴汁、NFC 果汁、气泡饮料、小青柠等；`wine` 包括石榴酒、果酒、红酒；`tea` 包括石榴岩茶、石榴乌龙茶；`snack` 包括石榴煎饼、石榴酥、蛋卷等地方加工食品。
+
+#### 排除原因
+
+峄城石榴当前使用这些 `exclude_reason`：
+
+```text
+seed_or_growing_material
+other_origin
+noise_or_unrelated_product
+missing_required_product_keyword
+missing_required_geo_keyword
+duplicate
+```
+
+优先级为：
+
+1. 苗木、盆栽、庭院果树、嫁接、种子等种植材料。
+2. 没有强本地信号时命中外地来源。
+3. 明显无关商品。
+4. 缺少石榴产品或本地产业链信号。
+5. 缺少峄城/枣庄/本地企业或产业信号。
+6. 标题和价格近似去重后的重复记录。
+
+#### 当前输出口径
+
+当前批次 `pinduoduo_listings_raw.csv` 共 223 行，清洗后：
+
+```text
+full=223
+analysis=41
+exclusion=182
+review=19
+```
+
+分析样本中 `美果来` 命中 16 行。`product_form` 分布为：
+
+```text
+juice      19
+unknown    10
+wine        8
+tea         2
+snack       2
+```
+
+典型保留：
+
+```text
+枣庄特产峄城亚太石榴酒甘呗水滴瓶石榴果酒微醺高颜值
+美果来石榴汁枣庄冠世榴
+枣庄峄城美果来NFC果汁1
+美果来100%石榴汁 酸甜味 240毫升每瓶 礼盒装 枣庄特产
+枣庄峄城 新款石榴乌龙茶
+美果来 石榴煎饼
+【枣庄特产 】石榴岩茶礼
+```
+
+典型排除：
+
+```text
+山东枣庄大马牙石榴树苗盆栽庭院地栽抗冻硬籽甜石榴苗南北方种植
+特大石榴树苗无籽当年结
+陕西临潼软籽甜石榴兵马
+新疆正宗和田喀什石榴外
+芒果干 / 垃圾袋 / 鼠标垫 / 指甲剪等无关商品
+```
+
+`pinduoduo_review_sample.csv` 用于人工复核只缺一侧信号但可能有研究价值的标题，例如只有 `山东特产`、只有 `石榴汁`、或标题被截断的加工品。它不进入正式分析样本。
+
+## 滕州马铃薯
+
+### 拼多多列表清洗
+
+当前实现：
+
+```text
+scripts/pinduoduo/02_clean_tengzhou_malingshu_listings_core.py
+scripts/pinduoduo/02_clean_tengzhou_malingshu_listings.py
+```
+
+输入使用常规人工滑动采集得到的列表页 raw：
+
+```text
+data/brands/tengzhou_malingshu/pipelines/pinduoduo/listings/01_raw/pinduoduo_listings_raw.csv
+```
+
+输出保持和其它品牌一致：
+
+```text
+pinduoduo_cleaned_full.csv
+pinduoduo_analysis_sample.csv
+pinduoduo_exclusion_sample.csv
+pinduoduo_review_sample.csv
+```
+
+#### 清洗口径
+
+滕州马铃薯使用“强标题进入分析，山东土豆和截断标题进入复核”的方案 B。原因是拼多多会把 `马铃薯` 同义扩展成 `土豆`，并且部分商品标题不写 `滕州/枣庄`，但详情页可能显示枣庄产地或发货地。
+
+#### 进入分析样本的条件
+
+标题进入 `analysis_sample` 需要同时满足：
+
+1. 命中马铃薯/土豆产品信号：
+
+```text
+马铃薯 / 土豆 / 小土豆 / 新土豆 / 大土豆 / 黄皮土豆 / 黄心土豆 / 黄皮黄心 / 沙地土豆 / 迷你土豆 / 洋芋
+```
+
+2. 命中本地强地域信号：
+
+```text
+滕州 / 枣庄
+```
+
+3. 不命中种植材料：
+
+```text
+种薯 / 土豆种 / 马铃薯种 / 原种 / 种子 / 种植用 / 盆栽 / 苗
+```
+
+4. 不命中明确外地来源：
+
+```text
+潍坊 / 徐州 / 临沂 / 内蒙古 / 甘肃 / 云南 / 贵州 / 河北 / 东北 / 日本进口 / 丰沛县
+```
+
+其中 `山姆` 不作为外地来源剔除。当前批次中用户已人工查看详情页，确认相关山姆商品实际关联滕州马铃薯，所以只要标题短缺信息，进入 `review_sample` 复核，不直接剔除。
+
+5. 不命中明显无关商品词：
+
+```text
+烧饼 / 锅饼 / 菜煎饼 / 辣子鸡 / 辣椒 / 石榴汁 / 煎饼 / 白粥 / 糊涂面 / 面粉 / 盐豆子 / 糁汤 / 花生 / 芝麻 / 大席菜 / 小鱼 / 芥菜 / 疙瘩 / 烙馍 / 烙饼 / 方便面 / 大豆 / 黄豆 / 丸子 / 香椿 / 窝头 / 饮料 / 山楂 / 橙子 / 柠檬 / 挎包
+```
+
+判断公式：
+
+```text
+is_relevant_title =
+  has_required_product
+  and has_required_local_geo
+  and not is_seed_or_growing_material
+  and not has_other_origin
+  and not is_noise_or_unrelated_product
+```
+
+#### 加工/非鲜薯形态
+
+当前滕州马铃薯规则不剔除加工零食或非鲜薯形态。以下词命中后保留为马铃薯产品信号，但标记：
+
+```text
+is_processed_or_prepared_food = 1
+product_form = prepared
+```
+
+关键词包括：
+
+```text
+土豆丝 / 土豆片 / 薯片 / 薯条 / 土豆粉 / 淀粉 / 粉条 / 火锅粉
+```
+
+如果这些标题同时命中 `滕州/枣庄`，进入 `analysis_sample`；如果只命中 `山东` 而不命中 `滕州/枣庄`，进入 `review_sample`。
+
+#### 复核样本
+
+以下两类不进入正式 `analysis_sample`，但进入 `pinduoduo_review_sample.csv`：
+
+1. 标题有 `山东 + 土豆/马铃薯`，但没有 `滕州/枣庄`：
+
+```text
+山东现挖小土豆新鲜黄皮
+山东土豆黄皮黄心批发价
+新土豆山东新鲜现挖黄皮
+【整整一箱】山东黄皮土
+【沙地土豆】山东头茬新
+```
+
+这类记录使用：
+
+```text
+exclude_reason = missing_required_local_geo_keyword
+origin_confidence = review_needed
+```
+
+2. 标题过短或被促销标识截断，但有滕州/枣庄/山东或鲜薯特征：
+
+```text
+山东滕州正宗新鲜
+2026山东滕州直发沙地精
+山姆超市新鲜种植黄心新
+正宗山东迷你超粉
+```
+
+这类记录使用：
+
+```text
+exclude_reason = title_too_short_or_truncated
+origin_confidence = review_needed
+```
+
+#### 诊断字段
+
+```text
+has_malingshu
+has_tudou
+has_xiaotudou
+has_potato_variant_signal
+has_required_product
+has_tengzhou
+has_zaozhuang
+has_shandong
+has_required_local_geo
+has_fresh_potato_signal
+is_processed_or_prepared_food
+product_form
+is_seed_or_growing_material
+has_other_origin
+is_noise_or_unrelated_product
+is_title_truncated
+origin_confidence
+is_relevant_title
+```
+
+`origin_confidence` 当前取值：
+
+```text
+title_strong
+review_needed
+excluded
+```
+
+#### 排除原因
+
+滕州马铃薯当前使用这些 `exclude_reason`：
+
+```text
+seed_or_growing_material
+other_origin
+noise_or_unrelated_product
+title_too_short_or_truncated
+missing_required_local_geo_keyword
+missing_required_product_keyword
+duplicate
+```
+
+优先级为：
+
+1. 种薯、土豆种、原种、种子等种植材料。
+2. 明确外地来源。
+3. 明显无关商品。
+4. 标题过短或被促销标识截断，但有复核价值。
+5. 有土豆/马铃薯产品信号，但缺少滕州/枣庄本地强地域信号。
+6. 缺少马铃薯/土豆产品信号。
+7. 标题和价格近似去重后的重复记录。
+
+#### 当前输出口径
+
+当前批次 `pinduoduo_listings_raw.csv` 共 172 行，清洗后：
+
+```text
+full=172
+analysis=19
+exclusion=153
+review=36
+```
+
+分析样本当前全部为 `product_form = fresh`。复核样本中：
+
+```text
+missing_required_local_geo_keyword    22
+title_too_short_or_truncated          14
+```
+
+剔除原因分布：
+
+```text
+noise_or_unrelated_product            51
+missing_required_local_geo_keyword    40
+title_too_short_or_truncated          19
+duplicate                             15
+missing_required_product_keyword      15
+other_origin                          11
+seed_or_growing_material               2
+```
+
+典型保留：
+
+```text
+滕州黄皮土豆蒸煮烤炖吃
+2026新大土豆山东滕州直
+山东滕州现挖新土豆黄皮
+山东滕州农家小土豆马铃
+滕州特产马铃薯土豆迷你
+山东滕州黄皮黄心土豆洋
+```
+
+典型复核：
+
+```text
+山东现挖小土豆新鲜黄皮
+山东土豆黄皮黄心批发价
+新土豆山东新鲜现挖黄皮
+山姆超市新鲜种植黄心新
+2026山东滕州直发沙地精
+```
+
+典型排除：
+
+```text
+山东枣庄老面烧饼特产传
+山东枣庄辣子鸡特产滕州
+山东潍坊土豆 新鲜黄心马
+徐州丰沛县特产老粥大豆
+滕州马铃薯种薯土豆种子
+```
+
 ## 迁移到其它平台时
 
 其它平台采集只要能提供类似字段，就可以套用同一套品牌规则：

@@ -1,0 +1,11 @@
+{
+  "brand_slug": "tengzhou_malingshu",
+  "platform": "pinduoduo",
+  "search_keyword": "山东 枣庄 滕州 马铃薯",
+  "session_id": "20260418_012749_tengzhou_malingshu",
+  "device": "127.0.0.1:16416",
+  "adb_path": "C:\\Program Files\\Netease\\MuMu\\nx_device\\12.0\\shell\\adb.exe",
+  "ocr_enabled": false,
+  "charles_session_path": "",
+  "network_capture_notes": ""
+}

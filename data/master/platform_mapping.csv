@@ -1,0 +1,5 @@
+platform,source_group,study_usage,notes
+taobao,ecommerce,sales_performance|brand_perception,listing pages feed both product-page analysis and comment crawling
+pinduoduo,ecommerce,sales_performance|brand_perception,product-page and comment collection follow the same staged structure
+douyin,social_media,brand_perception,comment text is the primary analysis target
+xiaohongshu,social_media,brand_perception,comment text is the primary analysis target
