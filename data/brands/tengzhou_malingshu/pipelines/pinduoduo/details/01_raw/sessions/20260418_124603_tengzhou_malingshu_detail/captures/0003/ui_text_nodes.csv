@@ -1,0 +1,19 @@
+﻿text,class_name,resource_id,bounds,left,top,right,bottom,center_x
+商品详情,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[41,0][1313,36]",41,0,1313,36,677.0
+产地,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[215,70][317,138]",215,70,317,138,266.0
+中国大陆/山东省/枣庄市,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[68,138][465,206]",68,138,465,206,266.5
+是否为有机食品,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[541,70][898,138]",541,70,898,138,719.5
+否,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[694,138][745,206]",694,138,745,206,719.5
+包装方式,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[1071,70][1275,138]",1071,70,1275,138,1173.0
+散装,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[1122,138][1224,206]",1122,138,1224,206,1173.0
+查看全部,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[610,240][786,299]",610,240,786,299,698.0
+已拼2962斤,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[594,128][846,193]",594,128,846,193,720.0
+# 已拼2962斤，参与立即拼成,android.widget.TextView,,"[41,2254][710,2315]",41,2254,710,2315,375.5
+直接拼成,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[1168,2233][1399,2335]",1168,2233,1399,2335,1283.5
+顶部,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[1275,2075][1343,2121]",1275,2075,1343,2121,1309.0
+,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[1282,2028][1336,2085]",1282,2028,1336,2085,1309.0
+店铺,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[42,2471][130,2530]",42,2471,130,2530,86.0
+收藏,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[214,2471][302,2530]",214,2471,302,2530,258.0
+客服,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[387,2469][475,2528]",387,2469,475,2528,431.0
+即将卖完 ¥ 5.72,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[892,2384][1297,2467]",892,2384,1297,2467,1094.5
+免拼购买,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[892,2474][1096,2533]",892,2474,1096,2533,994.0

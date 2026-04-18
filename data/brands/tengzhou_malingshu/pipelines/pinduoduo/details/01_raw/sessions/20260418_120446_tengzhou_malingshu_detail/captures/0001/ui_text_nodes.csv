@@ -1,0 +1,28 @@
+﻿text,class_name,resource_id,bounds,left,top,right,bottom,center_x
+1/6,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[1307,1328][1409,1399]",1307,1328,1409,1399,1358.0
+大促价,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[120,1497][271,1552]",120,1497,271,1552,195.5
+¥,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[271,1500][302,1552]",271,1500,302,1552,286.5
+9.5,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[309,1446][401,1552]",309,1446,401,1552,355.0
+大促直降14.5元,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[439,1495][746,1547]",439,1495,746,1547,592.5
+8人想拼,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[1256,1504][1413,1552]",1256,1504,1413,1552,1334.5
+生鲜安心购,android.widget.TextView,,"[108,1598][343,1662]",108,1598,343,1662,225.5
+坏了包赔,android.widget.TextView,,"[380,1598][568,1662]",380,1598,568,1662,474.0
+缺重包退,android.widget.TextView,,"[615,1598][803,1662]",615,1598,803,1662,709.0
+山东滕州正宗新鲜土豆马铃薯大土豆迷你黄皮黄心农,android.widget.TextView,,"[205,1701][1378,1760]",205,1701,1378,1760,791.5
+家自种粉糯可口,android.widget.TextView,,"[41,1774][398,1833]",41,1774,398,1833,219.5
+坏了包赔,android.widget.TextView,,"[412,1774][620,1832]",412,1774,620,1832,516.0
+7天无理由退货,android.widget.TextView,,"[41,1901][349,1965]",41,1901,349,1965,195.0
+坏了包赔,android.widget.TextView,,"[410,1901][598,1965]",410,1901,598,1965,504.0
+缺重包退,android.widget.TextView,,"[659,1901][847,1965]",659,1901,847,1965,753.0
+48小时发货,android.widget.TextView,,"[908,1901][1148,1965]",908,1901,1148,1965,1028.0
+果尚斋旗舰店,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[238,2073][544,2132]",238,2073,544,2132,391.0
+进店,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[1261,2115][1357,2172]",1261,2115,1357,2172,1309.0
+店铺保障,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[119,2276][295,2335]",119,2276,295,2335,207.0
+坏了包赔,android.widget.TextView,,"[661,2276][837,2335]",661,2276,837,2335,749.0
+缺重包退,android.widget.TextView,,"[872,2276][1048,2335]",872,2276,1048,2335,960.0
+7天无理由退货,android.widget.TextView,,"[1083,2276][1372,2335]",1083,2276,1372,2335,1227.5
+店铺,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[42,2471][130,2530]",42,2471,130,2530,86.0
+收藏,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[214,2471][302,2530]",214,2471,302,2530,258.0
+客服,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[387,2469][475,2528]",387,2469,475,2528,431.0
+¥ 9.5,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[884,2384][992,2467]",884,2384,992,2467,938.0
+即将卖完 免拼购买,android.widget.TextView,com.xunmeng.pinduoduo:id/pdd,"[884,2474][1305,2533]",884,2474,1305,2533,1094.5
