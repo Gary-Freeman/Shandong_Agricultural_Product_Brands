@@ -4,7 +4,7 @@
   "platform": "taobao",
   "stage_name": "manual_screenshots",
   "session_kind": "taobao_search_filtered_manual_screenshots",
-  "session_id": "20260422_taobao_search_filtered",
+  "session_id": "20260423_taobao_search_filtered_recapture",
   "capture_method": "manual_screenshot",
   "sample_group_count": 40,
   "screenshot_file_count": 80,
@@ -12,7 +12,7 @@
     "detail",
     "comment"
   ],
-  "source_directory": "章丘大葱",
+  "source_directory": "章丘大葱 (1)\\章丘大葱",
   "relationship_to_existing_data": "new_independent_sample_not_linked_to_existing_targets",
   "invalid_jpg_files": [],
   "missing_pairs": {},
