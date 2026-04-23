@@ -1,0 +1,11 @@
+{
+  "brand_slug": "yicheng_shiliu",
+  "platform": "pinduoduo",
+  "search_keyword": "山东 枣庄 峄城 石榴",
+  "session_id": "20260418_005928_yicheng_shiliu",
+  "device": "127.0.0.1:16416",
+  "adb_path": "C:\\Program Files\\Netease\\MuMu\\nx_device\\12.0\\shell\\adb.exe",
+  "ocr_enabled": false,
+  "charles_session_path": "",
+  "network_capture_notes": ""
+}

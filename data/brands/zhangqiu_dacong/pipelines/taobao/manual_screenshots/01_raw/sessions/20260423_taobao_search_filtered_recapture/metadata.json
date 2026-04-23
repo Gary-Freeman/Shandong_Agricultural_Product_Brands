@@ -1,0 +1,20 @@
+{
+  "brand_slug": "zhangqiu_dacong",
+  "brand_name": "章丘大葱",
+  "platform": "taobao",
+  "stage_name": "manual_screenshots",
+  "session_kind": "taobao_search_filtered_manual_screenshots",
+  "session_id": "20260423_taobao_search_filtered_recapture",
+  "capture_method": "manual_screenshot",
+  "sample_group_count": 40,
+  "screenshot_file_count": 80,
+  "expected_pages_per_group": [
+    "detail",
+    "comment"
+  ],
+  "source_directory": "章丘大葱 (1)\\章丘大葱",
+  "relationship_to_existing_data": "new_independent_sample_not_linked_to_existing_targets",
+  "invalid_jpg_files": [],
+  "missing_pairs": {},
+  "notes": "Screenshots are independent from existing Taobao listing and comment target tables."
+}

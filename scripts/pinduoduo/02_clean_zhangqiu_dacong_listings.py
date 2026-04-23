@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import importlib
 from pathlib import Path
 import sys
 
@@ -11,13 +12,15 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 try:
-    from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import build_clean_outputs
+    build_clean_outputs = importlib.import_module(
+        "scripts.pinduoduo.02_clean_zhangqiu_dacong_listings_core"
+    ).build_clean_outputs
 except ModuleNotFoundError as exc:  # pragma: no cover - exercised when core worker is not ready
     _BUILD_CLEAN_OUTPUTS_IMPORT_ERROR = exc
 
     def build_clean_outputs(*args, **kwargs):  # type: ignore[no-redef]
         raise ModuleNotFoundError(
-            "scripts.pinduoduo._zhangqiu_dacong_listing_cleaner is not available yet"
+            "scripts.pinduoduo.02_clean_zhangqiu_dacong_listings_core is not available yet"
         ) from _BUILD_CLEAN_OUTPUTS_IMPORT_ERROR
 
 

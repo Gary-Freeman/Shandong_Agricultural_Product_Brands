@@ -1,0 +1,11 @@
+{
+  "brand_slug": "huangdao_lanmei",
+  "platform": "pinduoduo",
+  "search_keyword": "黄岛蓝莓",
+  "session_id": "20260417_103937_huangdao_lanmei",
+  "device": "127.0.0.1:16384",
+  "adb_path": "C:\\Program Files\\Netease\\MuMu\\nx_device\\12.0\\shell\\adb.exe",
+  "ocr_enabled": false,
+  "charles_session_path": "",
+  "network_capture_notes": ""
+}

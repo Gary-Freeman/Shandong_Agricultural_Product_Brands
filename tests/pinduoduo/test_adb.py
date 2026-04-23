@@ -138,6 +138,23 @@ def test_check_device_online_wraps_command_failure(monkeypatch):
         check_device_online(AdbConfig(adb_path=Path(r"C:\adb.exe"), device="127.0.0.1:16384"))
 
 
+def test_connect_device_runs_adb_connect_without_device_selector(monkeypatch):
+    from scripts.pinduoduo._adb import AdbConfig, connect_device
+
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(stdout="connected to 127.0.0.1:16384\n")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    output = connect_device(AdbConfig(adb_path=Path(r"C:\adb.exe"), device="127.0.0.1:16384"))
+
+    assert output == "connected to 127.0.0.1:16384\n"
+    assert captured["command"] == [r"C:\adb.exe", "connect", "127.0.0.1:16384"]
+
+
 def test_dump_window_xml_runs_dump_then_pull(monkeypatch, tmp_path):
     from scripts.pinduoduo._adb import AdbConfig, dump_window_xml
 
@@ -145,6 +162,8 @@ def test_dump_window_xml_runs_dump_then_pull(monkeypatch, tmp_path):
 
     def fake_run_adb(config, args):
         calls.append(list(args))
+        if args[0] == "pull":
+            Path(args[2]).write_text("<hierarchy></hierarchy>", encoding="utf-8")
         return "ok"
 
     monkeypatch.setattr("scripts.pinduoduo._adb.run_adb", fake_run_adb)
@@ -158,10 +177,40 @@ def test_dump_window_xml_runs_dump_then_pull(monkeypatch, tmp_path):
 
     assert result == output_path
     assert output_path.parent.exists()
+    assert output_path.read_text(encoding="utf-8") == "<hierarchy></hierarchy>"
     assert calls == [
+        ["shell", "rm", "-f", "/sdcard/test_dump.xml"],
         ["shell", "uiautomator", "dump", "/sdcard/test_dump.xml"],
-        ["pull", "/sdcard/test_dump.xml", str(output_path)],
+        ["shell", "ls", "-l", "/sdcard/test_dump.xml"],
+        ["pull", "/sdcard/test_dump.xml", str(output_path.with_suffix(".xml.tmp"))],
     ]
+
+
+def test_dump_window_xml_rejects_missing_remote_dump_without_using_stale_local(monkeypatch, tmp_path):
+    from scripts.pinduoduo._adb import AdbConfig, AdbError, dump_window_xml
+
+    calls = []
+
+    def fake_run_adb(config, args):
+        calls.append(list(args))
+        if args[:3] == ["shell", "ls", "-l"]:
+            raise AdbError("No such file or directory")
+        return "ERROR: null root node returned by UiTestAutomationBridge."
+
+    monkeypatch.setattr("scripts.pinduoduo._adb.run_adb", fake_run_adb)
+
+    output_path = tmp_path / "window.xml"
+    output_path.write_text("<hierarchy>old stale local</hierarchy>", encoding="utf-8")
+
+    with pytest.raises(AdbError, match="did not create"):
+        dump_window_xml(
+            AdbConfig(adb_path=Path(r"C:\adb.exe"), device="127.0.0.1:16384"),
+            output_path,
+            remote_path="/sdcard/test_dump.xml",
+        )
+
+    assert not output_path.exists()
+    assert ["pull", "/sdcard/test_dump.xml", str(output_path.with_suffix(".xml.tmp"))] not in calls
 
 
 def test_capture_screenshot_runs_screencap_then_pull(monkeypatch, tmp_path):
@@ -188,3 +237,25 @@ def test_capture_screenshot_runs_screencap_then_pull(monkeypatch, tmp_path):
         ["shell", "screencap", "-p", "/sdcard/test_screen.png"],
         ["pull", "/sdcard/test_screen.png", str(output_path)],
     ]
+
+
+def test_swipe_up_runs_input_swipe_with_distance(monkeypatch):
+    from scripts.pinduoduo._adb import AdbConfig, swipe_up
+
+    calls = []
+
+    def fake_run_adb(config, args):
+        calls.append(list(args))
+        return "ok"
+
+    monkeypatch.setattr("scripts.pinduoduo._adb.run_adb", fake_run_adb)
+
+    swipe_up(
+        AdbConfig(adb_path=Path(r"C:\adb.exe"), device="127.0.0.1:16384"),
+        distance_px=520,
+        duration_ms=800,
+        start_x=540,
+        start_y=1450,
+    )
+
+    assert calls == [["shell", "input", "swipe", "540", "1450", "540", "930", "800"]]

@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import csv
+import importlib
 from pathlib import Path
 
 import pandas as pd
 import pytest
+
+
+def _core_module():
+    return importlib.import_module("scripts.pinduoduo.02_clean_laiwu_heizhu_listings_core")
 
 
 def _base_row(**overrides: object) -> dict[str, object]:
@@ -34,7 +39,10 @@ def _base_row(**overrides: object) -> dict[str, object]:
 
 
 def test_clean_text_normalize_title_and_parse_price():
-    from scripts.pinduoduo._laiwu_heizhu_listing_cleaner import clean_text, normalize_title, parse_price
+    core = _core_module()
+    clean_text = core.clean_text
+    normalize_title = core.normalize_title
+    parse_price = core.parse_price
 
     assert clean_text("  山东  莱芜\n黑猪\t") == "山东 莱芜 黑猪"
     assert clean_text(None) == ""
@@ -45,7 +53,7 @@ def test_clean_text_normalize_title_and_parse_price():
 
 
 def test_write_csv_strict_uses_utf8_sig(tmp_path):
-    from scripts.pinduoduo._laiwu_heizhu_listing_cleaner import write_csv_strict
+    write_csv_strict = _core_module().write_csv_strict
 
     path = tmp_path / "out.csv"
     write_csv_strict(pd.DataFrame([{"a": 1, "b": "莱芜黑猪"}]), path)
@@ -58,7 +66,7 @@ def test_write_csv_strict_uses_utf8_sig(tmp_path):
 
 
 def test_build_clean_outputs_filters_dedupes_and_writes_outputs(tmp_path):
-    from scripts.pinduoduo._laiwu_heizhu_listing_cleaner import build_clean_outputs
+    build_clean_outputs = _core_module().build_clean_outputs
 
     raw_df = pd.DataFrame(
         [
@@ -175,7 +183,7 @@ def test_build_clean_outputs_filters_dedupes_and_writes_outputs(tmp_path):
 
 
 def test_build_clean_outputs_keeps_missing_price_relevant_rows_without_title_only_merge(tmp_path):
-    from scripts.pinduoduo._laiwu_heizhu_listing_cleaner import build_clean_outputs
+    build_clean_outputs = _core_module().build_clean_outputs
 
     raw_df = pd.DataFrame(
         [

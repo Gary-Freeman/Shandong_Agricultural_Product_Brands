@@ -1,0 +1,63 @@
+# Active brands initialized in data/brands/.
+# Full 27-brand registry lives in data/master/brands_master.csv and data/master/brand_catalog.csv.
+brands:
+  - brand_id: SD001
+    slug: zhangqiu_dacong
+    name_zh: 章丘大葱
+    city: 济南市
+    category: vegetable
+    category_lv1: 蔬菜
+    category_lv2: 葱类
+    status: active
+    primary_keywords:
+      - 章丘
+      - 大葱
+    search_keyword_main: 章丘大葱
+    search_keyword_alt:
+      - 济南章丘大葱
+    exclude_keywords: []
+  - brand_id: SD002
+    slug: laiwu_heizhu
+    name_zh: 莱芜黑猪
+    city: 济南市
+    category: meat
+    category_lv1: 畜禽
+    category_lv2: 猪肉
+    status: active
+    primary_keywords:
+      - 莱芜
+      - 黑猪
+    search_keyword_main: 莱芜黑猪
+    search_keyword_alt:
+      - 济南莱芜黑猪
+    exclude_keywords: []
+  - brand_id: SD003
+    slug: huangdao_lanmei
+    name_zh: 黄岛蓝莓
+    city: 青岛市
+    category: fruit
+    category_lv1: 水果
+    category_lv2: 浆果
+    status: active
+    primary_keywords:
+      - 黄岛
+      - 蓝莓
+    search_keyword_main: 黄岛蓝莓
+    search_keyword_alt:
+      - 青岛黄岛蓝莓
+    exclude_keywords: []
+  - brand_id: SD004
+    slug: boshan_mihoutao
+    name_zh: 博山猕猴桃
+    city: 淄博市
+    category: fruit
+    category_lv1: 水果
+    category_lv2: 猕猴桃
+    status: active
+    primary_keywords:
+      - 博山
+      - 猕猴桃
+    search_keyword_main: 博山猕猴桃
+    search_keyword_alt:
+      - 淄博博山猕猴桃
+    exclude_keywords: []

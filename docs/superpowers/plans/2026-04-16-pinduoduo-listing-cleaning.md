@@ -1,334 +1,167 @@
-# Pinduoduo Listing Cleaning Implementation Plan
+# 拼多多列表清洗实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **给执行代理看的说明：** 按任务逐项执行。需要使用 `superpowers:subagent-driven-development` 或 `superpowers:executing-plans`，并用复选框记录进度。
 
-**Goal:** Build the Pinduoduo `01_raw -> 02_clean` listing cleaner for Zhangqiu scallion data.
+**目标：** 为章丘大葱拼多多数据构建 `01_raw -> 02_clean` 列表清洗流程。
 
-**Architecture:** Keep raw capture immutable and create a focused cleaner module plus a thin CLI wrapper. The cleaner reads brand-level raw CSV, adds relevance and dedupe diagnostics, writes full/analysis/exclusion CSV outputs, and leaves screenshot/XML evidence untouched.
+**架构：** 保持 `01_raw` 原始采集数据不可变，新增一个聚焦的清洗核心模块和一个薄 CLI 入口。清洗模块读取品牌级 raw CSV，补充相关性、价格、去重和排除原因等诊断字段，写出 full / analysis / exclusion 三类 CSV；截图和 XML 证据文件不做改动。
 
-**Tech Stack:** Python 3.11+, pandas, pytest, uv.
+**技术栈：** Python 3.11+、pandas、pytest、uv。
 
 ---
 
-## File Structure
+## 文件结构
 
-Create:
+新建：
 
-- `scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py`: reusable cleaning functions and `build_clean_outputs`.
-- `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`: CLI entry point with default brand raw/clean paths.
-- `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py`: unit tests for relevance, price parsing, dedupe, and output files.
-- `tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py`: CLI tests for direct execution and argument/path handling.
+- `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings_core.py`：清洗函数和 `build_clean_outputs`。
+- `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`：CLI 入口，提供默认 raw/clean 路径。
+- `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py`：相关性、价格解析、去重和输出文件的单元测试。
+- `tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py`：CLI 直接执行、参数解析和输出路径测试。
 
-Do not modify `01_raw` data or capture scripts while implementing the cleaner.
+实现清洗器时不要修改 `01_raw` 数据，也不要修改采集脚本。
 
-## Task 1: Core Cleaner Module
+## 任务 1：清洗核心模块
 
-**Files:**
+**涉及文件：**
 
-- Create: `scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py`
-- Create: `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py`
+- 新建：`scripts/pinduoduo/02_clean_zhangqiu_dacong_listings_core.py`
+- 新建：`tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py`
 
-- [ ] **Step 1: Write failing cleaner tests**
+- [ ] 编写失败测试，覆盖：
+  - 拼多多价格文本解析，例如 `￥23`、`券后 ￥5.9`、纯数字。
+  - 标题规范化：去空格、去装饰符号。
+  - 地域词和产品词判断。
+  - 跨 session 去重。
+  - 种子/育苗标签。
+  - full / analysis / exclusion 输出文件。
 
-Create `tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py` with tests covering:
-
-```python
-from __future__ import annotations
-
-from pathlib import Path
-
-import pandas as pd
-
-from scripts.pinduoduo._zhangqiu_dacong_listing_cleaner import (
-    build_clean_outputs,
-    clean_text,
-    normalize_title,
-    parse_price,
-)
-
-
-def test_parse_price_supports_pinduoduo_price_forms():
-    assert parse_price("¥ 23") == 23.0
-    assert parse_price("券后 ¥ 5.9") == 5.9
-    assert parse_price("3.88") == 3.88
-    assert parse_price("") is None
-
-
-def test_normalize_title_removes_spacing_and_decoration():
-    assert normalize_title("【新鲜】 山东 章丘 大葱 ") == "新鲜山东章丘大葱"
-
-
-def test_build_clean_outputs_filters_geo_and_product_keywords_and_dedupes(tmp_path):
-    raw_df = pd.DataFrame(
-        [
-            {
-                "brand_slug": "zhangqiu_dacong",
-                "platform": "pinduoduo",
-                "search_keyword": "章丘大葱",
-                "session_id": "s1",
-                "screen_index": 3,
-                "card_index": 1,
-                "raw_title": "山东章丘大葱新鲜特级",
-                "raw_price_text": "",
-                "raw_heat_text": "",
-                "raw_service_text": "",
-                "source_text": "",
-                "screenshot_path": "screens/old.png",
-                "xml_path": "screens/old.xml",
-                "capture_time": "2026-04-16T20:00:00+08:00",
-            },
-            {
-                "brand_slug": "zhangqiu_dacong",
-                "platform": "pinduoduo",
-                "search_keyword": "章丘大葱",
-                "session_id": "s2",
-                "screen_index": 1,
-                "card_index": 1,
-                "raw_title": "【山东章丘大葱】新鲜特级",
-                "raw_price_text": "券后 ¥ 5.9",
-                "raw_heat_text": "全店总售128万+件",
-                "raw_service_text": "坏了包赔",
-                "source_text": "",
-                "screenshot_path": "screens/new.png",
-                "xml_path": "screens/new.xml",
-                "capture_time": "2026-04-16T19:00:00+08:00",
-            },
-            {
-                "brand_slug": "zhangqiu_dacong",
-                "platform": "pinduoduo",
-                "search_keyword": "章丘大葱",
-                "session_id": "s2",
-                "screen_index": 2,
-                "card_index": 1,
-                "raw_title": "铁杆大葱新鲜蔬菜",
-                "raw_price_text": "¥ 3.8",
-                "raw_heat_text": "已拼100件",
-                "raw_service_text": "",
-                "source_text": "",
-                "screenshot_path": "",
-                "xml_path": "",
-                "capture_time": "2026-04-16T19:05:00+08:00",
-            },
-            {
-                "brand_slug": "zhangqiu_dacong",
-                "platform": "pinduoduo",
-                "search_keyword": "章丘大葱",
-                "session_id": "s2",
-                "screen_index": 3,
-                "card_index": 1,
-                "raw_title": "山东大姜新鲜大块",
-                "raw_price_text": "¥ 4",
-                "raw_heat_text": "已拼200件",
-                "raw_service_text": "",
-                "source_text": "",
-                "screenshot_path": "",
-                "xml_path": "",
-                "capture_time": "2026-04-16T19:06:00+08:00",
-            },
-            {
-                "brand_slug": "zhangqiu_dacong",
-                "platform": "pinduoduo",
-                "search_keyword": "章丘大葱",
-                "session_id": "s3",
-                "screen_index": 1,
-                "card_index": 1,
-                "raw_title": "济南大葱种子高产",
-                "raw_price_text": "¥ 9.9",
-                "raw_heat_text": "",
-                "raw_service_text": "",
-                "source_text": "",
-                "screenshot_path": "",
-                "xml_path": "",
-                "capture_time": "2026-04-16T19:07:00+08:00",
-            },
-        ]
-    )
-
-    full_df, analysis_df, exclusion_df = build_clean_outputs(raw_df, output_dir=tmp_path)
-
-    assert len(full_df) == 5
-    assert len(analysis_df) == 2
-    assert set(analysis_df["raw_title"]) == {"【山东章丘大葱】新鲜特级", "济南大葱种子高产"}
-
-    kept = analysis_df.loc[analysis_df["raw_title"] == "【山东章丘大葱】新鲜特级"].iloc[0]
-    assert kept["price_value"] == 5.9
-    assert kept["has_dacong"] == 1
-    assert kept["has_shandong"] == 1
-    assert kept["has_zhangqiu"] == 1
-    assert kept["has_required_geo"] == 1
-    assert kept["is_duplicate_kept"] == 1
-    assert kept["duplicate_count"] == 2
-
-    no_geo = full_df.loc[full_df["raw_title"] == "铁杆大葱新鲜蔬菜"].iloc[0]
-    assert no_geo["exclude_reason"] == "missing_required_geo_keyword"
-
-    no_product = full_df.loc[full_df["raw_title"] == "山东大姜新鲜大块"].iloc[0]
-    assert no_product["exclude_reason"] == "missing_required_product_keyword"
-
-    seed = analysis_df.loc[analysis_df["raw_title"] == "济南大葱种子高产"].iloc[0]
-    assert seed["is_seed_or_growing_material"] == 1
-
-    assert (tmp_path / "pinduoduo_cleaned_full.csv").exists()
-    assert (tmp_path / "pinduoduo_analysis_sample.csv").exists()
-    assert (tmp_path / "pinduoduo_exclusion_sample.csv").exists()
-    assert set(exclusion_df["exclude_reason"]) == {
-        "duplicate",
-        "missing_required_geo_keyword",
-        "missing_required_product_keyword",
-    }
-```
-
-- [ ] **Step 2: Run tests and confirm they fail**
-
-Run:
+- [ ] 运行：
 
 ```powershell
 uv run --group dev python -m pytest tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py -v
 ```
 
-Expected: fail because `scripts.pinduoduo._zhangqiu_dacong_listing_cleaner` does not exist.
+预期：因为 `scripts.pinduoduo.02_clean_zhangqiu_dacong_listings_core` 不存在而失败。
 
-- [ ] **Step 3: Implement `_listing_cleaner.py`**
+- [ ] 实现 `02_clean_zhangqiu_dacong_listings_core.py`。
 
-Implement these public functions:
+公开函数要求：
 
 ```python
-RAW_COLUMNS = [...]
-CLEAN_COLUMNS = [...]
-PRODUCT_KEYWORD = "大葱"
-GEO_KEYWORDS = ("山东", "章丘", "济南")
-SEED_OR_GROWING_PATTERN = re.compile(r"种子|葱种|种苗|葱苗|苗")
-
-def read_csv_auto(path: str | Path) -> pd.DataFrame: ...
-def write_csv_strict(df: pd.DataFrame, path: str | Path) -> Path: ...
-def clean_text(value: object) -> str: ...
-def normalize_title(value: object) -> str: ...
-def parse_price(value: object) -> float | None: ...
-def build_clean_outputs(source: str | Path | pd.DataFrame, output_dir: str | Path | None = None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]: ...
+read_csv_auto(path: str | Path) -> pd.DataFrame
+write_csv_strict(df: pd.DataFrame, path: str | Path) -> Path
+clean_text(value: object) -> str
+normalize_title(value: object) -> str
+parse_price(value: object) -> float | None
+build_clean_outputs(source: str | Path | pd.DataFrame, output_dir: str | Path | None = None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
 ```
 
-Implementation requirements:
+核心规则：
 
-- `read_csv_auto` tries `utf-8-sig`, `utf-8`, `gb18030`, `gbk`.
-- `write_csv_strict` writes `utf-8-sig` and raises a helpful `PermissionError` if Excel/WPS locks the file.
-- Missing raw columns are filled with empty strings.
-- `normalized_title` removes whitespace and characters `【】[]（）()「」『』,，、:：;；!！?？`.
-- `parse_price` returns the first number from the price text or `None`.
-- `price_value` stores float values; `normalized_price` stores compact string such as `5.9`, `23`, or `missing_price`.
-- `dedupe_key = normalized_title + "||" + normalized_price`.
-- Sort duplicate groups by:
-  - `raw_price_text` non-empty descending
-  - `raw_heat_text` non-empty descending
-  - `raw_service_text` non-empty descending
-  - numeric `screen_index` ascending
-  - `capture_time` ascending
-  - `session_id` ascending
-  - numeric `card_index` ascending
-- Add `duplicate_count`, `dedupe_rank`, `is_duplicate_kept`.
-- `exclude_reason` priority:
-  - missing product keyword
-  - missing geo keyword
-  - duplicate
-  - empty string if retained.
-- `analysis_df` contains rows with `is_relevant_title == 1` and `is_duplicate_kept == 1`.
-- `exclusion_df` contains rows where `exclude_reason != ""`.
+- `read_csv_auto` 依次尝试 `utf-8-sig`、`utf-8`、`gb18030`、`gbk`。
+- `write_csv_strict` 写 `utf-8-sig`；如果文件被 Excel/WPS 占用，抛出清晰的 `PermissionError`。
+- 缺失 raw 列补空字符串。
+- `normalized_title` 去除空白和常见标题装饰符。
+- `parse_price` 取价格文本中的第一个数字，解析失败返回 `None`。
+- `price_value` 保存浮点数；`normalized_price` 保存紧凑字符串，例如 `5.9`、`23`、`missing_price`。
+- `dedupe_key = normalized_title + "||" + normalized_price`。
+- 重复组排序优先级：
+  - `raw_price_text` 非空优先。
+  - `raw_heat_text` 非空优先。
+  - `raw_service_text` 非空优先。
+  - `screen_index` 数字升序。
+  - `capture_time` 升序。
+  - `session_id` 升序。
+  - `card_index` 数字升序。
+- 输出 `duplicate_count`、`dedupe_rank`、`is_duplicate_kept`。
+- `exclude_reason` 优先级：
+  - `missing_required_product_keyword`
+  - `missing_required_geo_keyword`
+  - `duplicate`
+  - 保留样本为空字符串。
+- `analysis_df` 只包含 `is_relevant_title == 1` 且 `is_duplicate_kept == 1` 的行。
+- `exclusion_df` 只包含 `exclude_reason != ""` 的行。
 
-- [ ] **Step 4: Verify cleaner tests pass**
+- [ ] 重新运行核心测试，确认通过。
 
-Run:
-
-```powershell
-uv run --group dev python -m pytest tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py -v
-```
-
-Expected: all tests pass.
-
-- [ ] **Step 5: Commit**
+- [ ] 提交：
 
 ```powershell
-git add scripts/pinduoduo/_zhangqiu_dacong_listing_cleaner.py tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py
+git add scripts/pinduoduo/02_clean_zhangqiu_dacong_listings_core.py tests/pinduoduo/test_zhangqiu_dacong_listing_cleaner.py
 git commit -m "feat: add pinduoduo listing cleaner"
 ```
 
-## Task 2: CLI Entry Point
+## 任务 2：CLI 入口
 
-**Files:**
+**涉及文件：**
 
-- Create: `scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`
-- Create: `tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py`
+- 新建：`scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py`
+- 新建：`tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py`
 
-- [ ] **Step 1: Write failing CLI tests**
+- [ ] 编写失败 CLI 测试，覆盖：
+  - 直接运行 `--help`。
+  - 参数解析。
+  - 默认输入路径。
+  - 默认输出目录。
+  - `run_cleaning` 调用核心清洗函数。
 
-Create `tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py` with tests covering direct `--help`, argument parsing, and output file generation.
-
-The CLI module should expose:
+CLI 模块需暴露：
 
 ```python
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace: ...
-def default_input_path(repo_root: Path, brand_slug: str) -> Path: ...
-def default_output_dir(repo_root: Path, brand_slug: str) -> Path: ...
-def run_cleaning(args: argparse.Namespace) -> tuple[Path, Path, Path]: ...
-def main() -> None: ...
+parse_args(argv: list[str] | None = None) -> argparse.Namespace
+default_input_path(repo_root: Path, brand_slug: str) -> Path
+default_output_dir(repo_root: Path, brand_slug: str) -> Path
+run_cleaning(args: argparse.Namespace) -> tuple[Path, Path, Path]
+main() -> None
 ```
 
-Direct execution must work from repo root:
+直接执行需可用：
 
 ```powershell
 python scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py --help
 ```
 
-- [ ] **Step 2: Run tests and confirm they fail**
-
-Run:
+- [ ] 运行：
 
 ```powershell
 uv run --group dev python -m pytest tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py -v
 ```
 
-Expected: fail because the CLI file does not exist.
+预期：因为 CLI 文件不存在而失败。
 
-- [ ] **Step 3: Implement `02_clean_zhangqiu_dacong_listings.py`**
+- [ ] 实现 `02_clean_zhangqiu_dacong_listings.py`。
 
-Implementation requirements:
+实现要求：
 
-- Add repo root to `sys.path` when the file is run directly, matching `01_capture_listings_manual.py`.
-- `--brand-slug` required.
-- `--repo-root` defaults to `Path(".")`.
-- `--input` optional; defaults to brand raw CSV.
-- `--output-dir` optional; defaults to brand `02_clean`.
-- `run_cleaning` calls `build_clean_outputs(input_path, output_dir=output_dir)`.
-- Print concise Chinese summary with full/analysis/exclusion row counts and output directory.
+- 文件直接运行时，将仓库根目录加入 `sys.path`，与 `01_capture_listings_manual.py` 保持一致。
+- `--brand-slug` 必填。
+- `--repo-root` 默认仓库根目录。
+- `--input` 可选，默认品牌级 raw CSV。
+- `--output-dir` 可选，默认品牌 `listings/02_clean`。
+- `run_cleaning` 调用 `build_clean_outputs(input_path, output_dir=output_dir)`。
+- 打印简短中文摘要：full / analysis / exclusion 行数和输出目录。
 
-- [ ] **Step 4: Verify CLI tests pass**
+- [ ] 重新运行 CLI 测试，确认通过。
 
-Run:
-
-```powershell
-uv run --group dev python -m pytest tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py -v
-```
-
-Expected: all tests pass.
-
-- [ ] **Step 5: Commit**
+- [ ] 提交：
 
 ```powershell
 git add scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py tests/pinduoduo/test_clean_zhangqiu_dacong_listings_cli.py
 git commit -m "feat: add pinduoduo listing cleaner CLI"
 ```
 
-## Task 3: Real Data Verification
+## 任务 3：真实数据验证
 
-**Files:**
+**涉及文件：**
 
-- Modify only if needed: `docs/superpowers/plans/2026-04-16-pinduoduo-listing-cleaning.md`
-- Create data output by running CLI after Tasks 1 and 2:
+- 如需要，修改：`docs/superpowers/plans/2026-04-16-pinduoduo-listing-cleaning.md`
+- 运行 CLI 后生成：
   - `data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/02_clean/pinduoduo_cleaned_full.csv`
   - `data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/02_clean/pinduoduo_analysis_sample.csv`
   - `data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/02_clean/pinduoduo_exclusion_sample.csv`
 
-- [ ] **Step 1: Profile current raw data**
-
-Run:
+- [ ] 查看当前 raw 数据：
 
 ```powershell
 $raw = Import-Csv data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/01_raw/pinduoduo_listings_raw.csv -Encoding utf8
@@ -336,31 +169,25 @@ $raw = Import-Csv data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/01_ra
 $raw | Group-Object session_id | Select-Object Name,Count
 ```
 
-Expected: raw data includes trial sessions and can be read.
+预期：raw 数据能被读取，并包含试采 session。
 
-- [ ] **Step 2: Run all Pinduoduo tests**
-
-Run:
+- [ ] 运行所有拼多多测试：
 
 ```powershell
 uv run --group dev python -m pytest tests/pinduoduo -v
 ```
 
-Expected: all Pinduoduo tests pass.
+预期：全部通过。
 
-- [ ] **Step 3: Run cleaner on real raw data**
-
-Run:
+- [ ] 对真实 raw 数据运行清洗：
 
 ```powershell
 uv run --group dev python scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py --brand-slug zhangqiu_dacong --repo-root .
 ```
 
-Expected: creates the three `02_clean` CSV files.
+预期：生成三个 `02_clean` CSV。
 
-- [ ] **Step 4: Inspect output counts**
-
-Run:
+- [ ] 检查输出行数和排除原因：
 
 ```powershell
 $full = Import-Csv data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/02_clean/pinduoduo_cleaned_full.csv -Encoding utf8
@@ -372,21 +199,21 @@ $excluded = Import-Csv data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/
 $excluded | Group-Object exclude_reason | Select-Object Name,Count
 ```
 
-Expected: `full` equals raw rows; `analysis` is smaller than full; exclusions include missing product/geography and duplicate rows.
+预期：`full` 等于 raw 行数；`analysis` 小于 full；排除原因包括缺少产品词、缺少地域词和重复项。
 
-- [ ] **Step 5: Commit real clean outputs**
+- [ ] 提交真实清洗输出：
 
 ```powershell
 git add data/brands/zhangqiu_dacong/pipelines/pinduoduo/listings/02_clean
 git commit -m "data: add pinduoduo cleaned listing outputs"
 ```
 
-## Final Verification
+## 最终验证
 
-After all tasks:
+全部任务完成后运行：
 
 ```powershell
 uv run --group dev python -m pytest tests -v
 ```
 
-Expected: all tests pass.
+预期：全部测试通过。

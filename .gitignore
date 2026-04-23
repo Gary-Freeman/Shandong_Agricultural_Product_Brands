@@ -5,3 +5,11 @@ __pycache__/
 
 # Large local screenshot evidence from Pinduoduo manual capture sessions
 data/brands/*/pipelines/pinduoduo/listings/01_raw/sessions/*/screens/*/screen.png
+data/brands/*/pipelines/pinduoduo/details/01_raw/sessions/*/captures/*/screen.png
+
+# Large local screenshot evidence from Taobao manual capture sessions
+data/brands/*/pipelines/taobao/manual_screenshots/01_raw/sessions/*/screenshots/*.jpg
+
+# Local-only reference repos and scratch outputs
+references/
+tmp_clean_test/

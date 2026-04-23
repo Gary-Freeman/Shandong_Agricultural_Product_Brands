@@ -1,0 +1,5 @@
+﻿target_id,detail_session_id,capture_count,xml_success_count,screenshot_count,merged_title,price_text,seller_text,sales_text,review_count_text,photo_review_text,origin_text,origin_evidence_source,origin_evidence_screen,has_local_origin_evidence,verification_status,verification_notes
+tengzhou_malingshu_pdd_review_000001,20260418_120446_tengzhou_malingshu_detail,1,1,1,山东滕州正宗新鲜土豆马铃薯大土豆迷你黄皮黄心农家自种粉糯可口,¥ 9.5,果尚斋旗舰店,8人想拼,,,山东滕州正宗新鲜土豆马铃薯大土豆迷你黄皮黄心农,xml_full_text,0001,1,keep_verified,XML 节点包含本地地理词
+tengzhou_malingshu_pdd_review_000001,20260418_120608_tengzhou_malingshu_detail,1,1,1,,¥ 9.5,,8人想拼,,,中国大陆/山东省/枣庄市,xml_full_text,0001,1,keep_verified,截图字段可能省略，XML 节点包含完整产地
+tengzhou_malingshu_pdd_review_000001,20260418_120611_tengzhou_malingshu_detail,1,1,1,,¥ 9.5,,8人想拼,,,中国大陆/山东省/枣庄市,xml_full_text,0001,1,keep_verified,截图字段可能省略，XML 节点包含完整产地
+tengzhou_malingshu_pdd_analysis_000011,20260418_124603_tengzhou_malingshu_detail,4,4,4,滕州黄皮土豆蒸煮烤炖吃个头正好洋芋马铃薯当季蔬菜非转基因,¥ 5.72,一帆风顺食品铺,已拼2962斤 | 本店已拼15.3万+件,商品评价(894),精选晒图(18),中国大陆/山东省/枣庄市,xml_full_text,0002,1,keep_verified,截图字段可能省略，XML 节点包含完整产地
