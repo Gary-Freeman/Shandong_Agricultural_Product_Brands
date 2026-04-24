@@ -374,3 +374,56 @@ def extract_detail_top_record(
     }
     row["notes"] = _notes_for_row(row)
     return row
+
+
+def ocr_block_to_record(block: OcrBlock) -> dict[str, object]:
+    record = asdict(block)
+    record["bounds"] = block.bounds
+    record["center_x"] = block.center_x
+    record["center_y"] = block.center_y
+    return record
+
+
+def _write_per_screen_ocr_text(output_dir: Path, blocks: Iterable[OcrBlock]) -> None:
+    by_group: dict[str, list[OcrBlock]] = {}
+    for block in blocks:
+        by_group.setdefault(block.sample_group, []).append(block)
+    for sample_group, group_blocks in by_group.items():
+        text_path = output_dir / "screens" / sample_group / "ocr.txt"
+        text_path.parent.mkdir(parents=True, exist_ok=True)
+        lines = [block.text for block in _ordered_blocks(group_blocks)]
+        text_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+
+def write_ocr_outputs(
+    *,
+    output_dir: Path,
+    ocr_blocks: Iterable[OcrBlock],
+    detail_rows: Iterable[dict[str, str]],
+    metadata: dict[str, object],
+) -> OcrOutputPaths:
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    blocks = list(ocr_blocks)
+    rows = list(detail_rows)
+
+    blocks_csv = output_dir / "ocr_text_by_screenshot.csv"
+    detail_csv = output_dir / "taobao_detail_top_raw_ocr.csv"
+    metadata_json = output_dir / "metadata.json"
+
+    with blocks_csv.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=OCR_BLOCK_COLUMNS)
+        writer.writeheader()
+        for block in blocks:
+            record = ocr_block_to_record(block)
+            writer.writerow({column: record.get(column, "") for column in OCR_BLOCK_COLUMNS})
+
+    with detail_csv.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=DETAIL_TOP_COLUMNS)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({column: row.get(column, "") for column in DETAIL_TOP_COLUMNS})
+
+    _write_per_screen_ocr_text(output_dir, blocks)
+    metadata_json.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return OcrOutputPaths(blocks_csv=blocks_csv, detail_csv=detail_csv, metadata_json=metadata_json)

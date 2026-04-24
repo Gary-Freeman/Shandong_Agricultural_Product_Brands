@@ -156,3 +156,66 @@ def test_extract_detail_top_fields_stops_before_review_and_detail_content():
     assert "评价·6000+" not in row["top_source_text"]
     assert "产品参数" not in row["top_source_text"]
     assert row["notes"] == ""
+
+
+def test_write_outputs_creates_blocks_detail_rows_ocr_text_and_metadata(tmp_path: Path):
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "券后￥28.47", 0.99, 20, 920, 220, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头", 0.97, 20, 990, 710, 1060, "screenshots/01_detail_01.jpg"),
+    ]
+    detail_rows = [
+        {
+            "brand_slug": "zhangqiu_dacong",
+            "brand_name": "章丘大葱",
+            "platform": "taobao",
+            "source_session_id": "20260423_taobao_search_filtered_recapture",
+            "sample_group": "01",
+            "screenshot_file": "01_detail_01.jpg",
+            "screenshot_path": "screenshots/01_detail_01.jpg",
+            "ocr_path": "screens/01/ocr.txt",
+            "raw_title": "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头",
+            "raw_shop_platform_badge": "天猫",
+            "raw_price_text": "券后￥28.47",
+            "raw_subsidy_text": "",
+            "raw_sales_text": "",
+            "raw_delivery_text": "",
+            "raw_sku_options_text": "1斤 特级去皮... | 2斤 特级去皮...",
+            "raw_sku_option_count_text": "共5款",
+            "raw_shop_name": "",
+            "raw_shop_fans_text": "",
+            "raw_shop_score_text": "",
+            "raw_shop_product_quality_text": "",
+            "raw_shop_logistics_speed_text": "",
+            "raw_shop_service_score_text": "",
+            "raw_shop_service_guarantee_text": "",
+            "raw_service_text": "",
+            "top_source_text": "券后￥28.47 | 山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头",
+            "parser_version": "taobao_detail_top_ocr_v1",
+            "notes": "missing_shop",
+        }
+    ]
+
+    written = core.write_ocr_outputs(
+        output_dir=tmp_path / "detail_top" / "20260423_taobao_search_filtered_recapture",
+        ocr_blocks=blocks,
+        detail_rows=detail_rows,
+        metadata={
+            "source_session_id": "20260423_taobao_search_filtered_recapture",
+            "brand_slug": "zhangqiu_dacong",
+            "ocr_engine": "rapidocr_onnxruntime",
+            "detail_image_count": 1,
+        },
+    )
+
+    block_rows = list(csv.DictReader(written.blocks_csv.open(encoding="utf-8-sig")))
+    detail_csv_rows = list(csv.DictReader(written.detail_csv.open(encoding="utf-8-sig")))
+    metadata = json.loads(written.metadata_json.read_text(encoding="utf-8"))
+    ocr_text = (written.detail_csv.parent / "screens" / "01" / "ocr.txt").read_text(encoding="utf-8")
+
+    assert block_rows[0]["text"] == "券后￥28.47"
+    assert detail_csv_rows[0]["raw_price_text"] == "券后￥28.47"
+    assert detail_csv_rows[0]["notes"] == "missing_shop"
+    assert metadata["brand_slug"] == "zhangqiu_dacong"
+    assert "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头" in ocr_text
