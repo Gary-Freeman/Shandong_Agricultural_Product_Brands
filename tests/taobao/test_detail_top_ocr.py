@@ -1,0 +1,221 @@
+from __future__ import annotations
+
+import csv
+import importlib
+import json
+from pathlib import Path
+
+
+def load_core_module():
+    return importlib.import_module("scripts.taobao.05_extract_detail_top_from_screenshots_ocr_core")
+
+
+def test_ocr_result_to_blocks_filters_confidence_and_normalizes_geometry():
+    core = load_core_module()
+
+    blocks = core.ocr_result_to_blocks(
+        source_session_id="20260423_taobao_search_filtered_recapture",
+        sample_group="01",
+        page_type="detail",
+        capture_index="01",
+        screenshot_path="screenshots/01_detail_01.jpg",
+        ocr_result=[
+            [[[10.2, 20.8], [100.4, 20.1], [100.9, 50.5], [10.1, 50.2]], " 券后￥28.47 ", 0.98],
+            [[[1, 1], [9, 1], [9, 9], [1, 9]], "低置信", 0.20],
+        ],
+        min_confidence=0.5,
+    )
+
+    assert len(blocks) == 1
+    assert blocks[0].source_session_id == "20260423_taobao_search_filtered_recapture"
+    assert blocks[0].sample_group == "01"
+    assert blocks[0].page_type == "detail"
+    assert blocks[0].capture_index == "01"
+    assert blocks[0].block_index == 1
+    assert blocks[0].text == "券后￥28.47"
+    assert blocks[0].confidence == 0.98
+    assert blocks[0].bounds == "[10,20][101,50]"
+    assert blocks[0].center_x == 55.5
+    assert blocks[0].center_y == 35.0
+
+
+def test_read_detail_manifest_records_keeps_only_detail_rows(tmp_path: Path):
+    core = load_core_module()
+    manifest = tmp_path / "screenshot_manifest.csv"
+    with manifest.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=[
+                "sample_group",
+                "page_type",
+                "capture_index",
+                "file_name",
+                "relative_path",
+                "brand_slug",
+                "brand_name",
+                "platform",
+                "capture_method",
+                "source_batch",
+                "notes",
+            ],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "sample_group": "01",
+                "page_type": "detail",
+                "capture_index": "01",
+                "file_name": "01_detail_01.jpg",
+                "relative_path": "screenshots/01_detail_01.jpg",
+                "brand_slug": "zhangqiu_dacong",
+                "brand_name": "章丘大葱",
+                "platform": "taobao",
+                "capture_method": "manual_screenshot",
+                "source_batch": "20260423_taobao_search_filtered_recapture",
+                "notes": "",
+            }
+        )
+        writer.writerow(
+            {
+                "sample_group": "01",
+                "page_type": "comment",
+                "capture_index": "01",
+                "file_name": "01_comment_01.jpg",
+                "relative_path": "screenshots/01_comment_01.jpg",
+                "brand_slug": "zhangqiu_dacong",
+                "brand_name": "章丘大葱",
+                "platform": "taobao",
+                "capture_method": "manual_screenshot",
+                "source_batch": "20260423_taobao_search_filtered_recapture",
+                "notes": "",
+            }
+        )
+
+    records = core.read_detail_manifest_records(manifest)
+
+    assert len(records) == 1
+    assert records[0].sample_group == "01"
+    assert records[0].page_type == "detail"
+    assert records[0].file_name == "01_detail_01.jpg"
+    assert records[0].relative_path == "screenshots/01_detail_01.jpg"
+
+
+def test_extract_detail_top_fields_stops_before_review_and_detail_content():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "天猫", 0.99, 20, 875, 80, 910, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "券后￥28.47", 0.99, 20, 920, 220, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 3, "补贴优惠共减5.43", 0.98, 230, 920, 520, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 4, "已售 1万+", 0.98, 530, 920, 700, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 5, "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头", 0.97, 20, 990, 710, 1060, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 6, "山东济南", 0.96, 20, 1240, 150, 1280, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 7, "快递: 免运费", 0.96, 160, 1240, 330, 1280, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 8, "7天无理由退换", 0.95, 20, 1320, 230, 1360, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 9, "1斤 特级去皮...", 0.94, 20, 1430, 210, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 10, "2斤 特级去皮...", 0.94, 230, 1430, 420, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 11, "共5款", 0.94, 610, 1430, 710, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 12, "绿参食品专营店", 0.96, 20, 1650, 260, 1690, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 13, "36.8万粉丝", 0.96, 280, 1650, 430, 1690, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 14, "宝贝质量 4.6 中", 0.96, 20, 1710, 210, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 15, "物流速度 4.9 高", 0.96, 230, 1710, 420, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 16, "服务保障 4.8 高", 0.96, 440, 1710, 630, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 17, "评价·6000+", 0.99, 20, 1780, 220, 1820, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 18, "产品参数", 0.99, 20, 5000, 220, 5050, "screenshots/01_detail_01.jpg"),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="01",
+        page_type="detail",
+        capture_index="01",
+        file_name="01_detail_01.jpg",
+        relative_path="screenshots/01_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/01/ocr.txt")
+
+    assert row["raw_price_text"] == "券后￥28.47"
+    assert row["raw_shop_platform_badge"] == "天猫"
+    assert row["raw_subsidy_text"] == "补贴优惠共减5.43"
+    assert row["raw_sales_text"] == "已售 1万+"
+    assert row["raw_title"] == "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头"
+    assert row["raw_delivery_text"] == "山东济南 | 快递: 免运费"
+    assert row["raw_sku_options_text"] == "1斤 特级去皮... | 2斤 特级去皮..."
+    assert row["raw_sku_option_count_text"] == "共5款"
+    assert row["raw_service_text"] == "7天无理由退换"
+    assert row["raw_shop_name"] == "绿参食品专营店"
+    assert row["raw_shop_fans_text"] == "36.8万粉丝"
+    assert row["raw_shop_score_text"] == "宝贝质量 4.6 中 | 物流速度 4.9 高 | 服务保障 4.8 高"
+    assert row["raw_shop_product_quality_text"] == "宝贝质量 4.6 中"
+    assert row["raw_shop_logistics_speed_text"] == "物流速度 4.9 高"
+    assert row["raw_shop_service_score_text"] == "服务保障 4.8 高"
+    assert row["raw_shop_service_guarantee_text"] == "服务保障 4.8 高"
+    assert "评价·6000+" not in row["top_source_text"]
+    assert "产品参数" not in row["top_source_text"]
+    assert row["notes"] == ""
+
+
+def test_write_outputs_creates_blocks_detail_rows_ocr_text_and_metadata(tmp_path: Path):
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "券后￥28.47", 0.99, 20, 920, 220, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头", 0.97, 20, 990, 710, 1060, "screenshots/01_detail_01.jpg"),
+    ]
+    detail_rows = [
+        {
+            "brand_slug": "zhangqiu_dacong",
+            "brand_name": "章丘大葱",
+            "platform": "taobao",
+            "source_session_id": "20260423_taobao_search_filtered_recapture",
+            "sample_group": "01",
+            "screenshot_file": "01_detail_01.jpg",
+            "screenshot_path": "screenshots/01_detail_01.jpg",
+            "ocr_path": "screens/01/ocr.txt",
+            "raw_title": "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头",
+            "raw_shop_platform_badge": "天猫",
+            "raw_price_text": "券后￥28.47",
+            "raw_subsidy_text": "",
+            "raw_sales_text": "",
+            "raw_delivery_text": "",
+            "raw_sku_options_text": "1斤 特级去皮... | 2斤 特级去皮...",
+            "raw_sku_option_count_text": "共5款",
+            "raw_shop_name": "",
+            "raw_shop_fans_text": "",
+            "raw_shop_score_text": "",
+            "raw_shop_product_quality_text": "",
+            "raw_shop_logistics_speed_text": "",
+            "raw_shop_service_score_text": "",
+            "raw_shop_service_guarantee_text": "",
+            "raw_service_text": "",
+            "top_source_text": "券后￥28.47 | 山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头",
+            "parser_version": "taobao_detail_top_ocr_v1",
+            "notes": "missing_shop",
+        }
+    ]
+
+    written = core.write_ocr_outputs(
+        output_dir=tmp_path / "detail_top" / "20260423_taobao_search_filtered_recapture",
+        ocr_blocks=blocks,
+        detail_rows=detail_rows,
+        metadata={
+            "source_session_id": "20260423_taobao_search_filtered_recapture",
+            "brand_slug": "zhangqiu_dacong",
+            "ocr_engine": "rapidocr_onnxruntime",
+            "detail_image_count": 1,
+        },
+    )
+
+    block_rows = list(csv.DictReader(written.blocks_csv.open(encoding="utf-8-sig")))
+    detail_csv_rows = list(csv.DictReader(written.detail_csv.open(encoding="utf-8-sig")))
+    metadata = json.loads(written.metadata_json.read_text(encoding="utf-8"))
+    ocr_text = (written.detail_csv.parent / "screens" / "01" / "ocr.txt").read_text(encoding="utf-8")
+
+    assert block_rows[0]["text"] == "券后￥28.47"
+    assert detail_csv_rows[0]["raw_price_text"] == "券后￥28.47"
+    assert detail_csv_rows[0]["notes"] == "missing_shop"
+    assert metadata["brand_slug"] == "zhangqiu_dacong"
+    assert "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头" in ocr_text
