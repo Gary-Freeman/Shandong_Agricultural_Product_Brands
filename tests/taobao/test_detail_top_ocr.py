@@ -98,3 +98,61 @@ def test_read_detail_manifest_records_keeps_only_detail_rows(tmp_path: Path):
     assert records[0].page_type == "detail"
     assert records[0].file_name == "01_detail_01.jpg"
     assert records[0].relative_path == "screenshots/01_detail_01.jpg"
+
+
+def test_extract_detail_top_fields_stops_before_review_and_detail_content():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "天猫", 0.99, 20, 875, 80, 910, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "券后￥28.47", 0.99, 20, 920, 220, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 3, "补贴优惠共减5.43", 0.98, 230, 920, 520, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 4, "已售 1万+", 0.98, 530, 920, 700, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 5, "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头", 0.97, 20, 990, 710, 1060, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 6, "山东济南", 0.96, 20, 1240, 150, 1280, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 7, "快递: 免运费", 0.96, 160, 1240, 330, 1280, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 8, "7天无理由退换", 0.95, 20, 1320, 230, 1360, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 9, "1斤 特级去皮...", 0.94, 20, 1430, 210, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 10, "2斤 特级去皮...", 0.94, 230, 1430, 420, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 11, "共5款", 0.94, 610, 1430, 710, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 12, "绿参食品专营店", 0.96, 20, 1650, 260, 1690, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 13, "36.8万粉丝", 0.96, 280, 1650, 430, 1690, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 14, "宝贝质量 4.6 中", 0.96, 20, 1710, 210, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 15, "物流速度 4.9 高", 0.96, 230, 1710, 420, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 16, "服务保障 4.8 高", 0.96, 440, 1710, 630, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 17, "评价·6000+", 0.99, 20, 1780, 220, 1820, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 18, "产品参数", 0.99, 20, 5000, 220, 5050, "screenshots/01_detail_01.jpg"),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="01",
+        page_type="detail",
+        capture_index="01",
+        file_name="01_detail_01.jpg",
+        relative_path="screenshots/01_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/01/ocr.txt")
+
+    assert row["raw_price_text"] == "券后￥28.47"
+    assert row["raw_shop_platform_badge"] == "天猫"
+    assert row["raw_subsidy_text"] == "补贴优惠共减5.43"
+    assert row["raw_sales_text"] == "已售 1万+"
+    assert row["raw_title"] == "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头"
+    assert row["raw_delivery_text"] == "山东济南 | 快递: 免运费"
+    assert row["raw_sku_options_text"] == "1斤 特级去皮... | 2斤 特级去皮..."
+    assert row["raw_sku_option_count_text"] == "共5款"
+    assert row["raw_service_text"] == "7天无理由退换"
+    assert row["raw_shop_name"] == "绿参食品专营店"
+    assert row["raw_shop_fans_text"] == "36.8万粉丝"
+    assert row["raw_shop_score_text"] == "宝贝质量 4.6 中 | 物流速度 4.9 高 | 服务保障 4.8 高"
+    assert row["raw_shop_product_quality_text"] == "宝贝质量 4.6 中"
+    assert row["raw_shop_logistics_speed_text"] == "物流速度 4.9 高"
+    assert row["raw_shop_service_score_text"] == "服务保障 4.8 高"
+    assert row["raw_shop_service_guarantee_text"] == "服务保障 4.8 高"
+    assert "评价·6000+" not in row["top_source_text"]
+    assert "产品参数" not in row["top_source_text"]
+    assert row["notes"] == ""
