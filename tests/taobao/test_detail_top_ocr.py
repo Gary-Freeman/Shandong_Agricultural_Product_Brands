@@ -37,3 +37,64 @@ def test_ocr_result_to_blocks_filters_confidence_and_normalizes_geometry():
     assert blocks[0].bounds == "[10,20][101,50]"
     assert blocks[0].center_x == 55.5
     assert blocks[0].center_y == 35.0
+
+
+def test_read_detail_manifest_records_keeps_only_detail_rows(tmp_path: Path):
+    core = load_core_module()
+    manifest = tmp_path / "screenshot_manifest.csv"
+    with manifest.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=[
+                "sample_group",
+                "page_type",
+                "capture_index",
+                "file_name",
+                "relative_path",
+                "brand_slug",
+                "brand_name",
+                "platform",
+                "capture_method",
+                "source_batch",
+                "notes",
+            ],
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "sample_group": "01",
+                "page_type": "detail",
+                "capture_index": "01",
+                "file_name": "01_detail_01.jpg",
+                "relative_path": "screenshots/01_detail_01.jpg",
+                "brand_slug": "zhangqiu_dacong",
+                "brand_name": "章丘大葱",
+                "platform": "taobao",
+                "capture_method": "manual_screenshot",
+                "source_batch": "20260423_taobao_search_filtered_recapture",
+                "notes": "",
+            }
+        )
+        writer.writerow(
+            {
+                "sample_group": "01",
+                "page_type": "comment",
+                "capture_index": "01",
+                "file_name": "01_comment_01.jpg",
+                "relative_path": "screenshots/01_comment_01.jpg",
+                "brand_slug": "zhangqiu_dacong",
+                "brand_name": "章丘大葱",
+                "platform": "taobao",
+                "capture_method": "manual_screenshot",
+                "source_batch": "20260423_taobao_search_filtered_recapture",
+                "notes": "",
+            }
+        )
+
+    records = core.read_detail_manifest_records(manifest)
+
+    assert len(records) == 1
+    assert records[0].sample_group == "01"
+    assert records[0].page_type == "detail"
+    assert records[0].file_name == "01_detail_01.jpg"
+    assert records[0].relative_path == "screenshots/01_detail_01.jpg"

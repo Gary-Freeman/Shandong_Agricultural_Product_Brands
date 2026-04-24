@@ -154,3 +154,27 @@ def ocr_result_to_blocks(
             )
         )
     return blocks
+
+
+def read_detail_manifest_records(manifest_path: Path) -> list[ScreenshotManifestRecord]:
+    manifest_path = Path(manifest_path)
+    records: list[ScreenshotManifestRecord] = []
+    with manifest_path.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if clean_text(row.get("page_type", "")).lower() != DETAIL_PAGE_TYPE:
+                continue
+            records.append(
+                ScreenshotManifestRecord(
+                    sample_group=clean_text(row["sample_group"]),
+                    page_type=clean_text(row["page_type"]).lower(),
+                    capture_index=clean_text(row["capture_index"]),
+                    file_name=clean_text(row["file_name"]),
+                    relative_path=clean_text(row["relative_path"]),
+                    brand_slug=clean_text(row["brand_slug"]),
+                    brand_name=clean_text(row["brand_name"]),
+                    platform=clean_text(row["platform"]),
+                    source_batch=clean_text(row["source_batch"]),
+                )
+            )
+    records.sort(key=lambda record: (record.sample_group, record.capture_index, record.file_name))
+    return records
