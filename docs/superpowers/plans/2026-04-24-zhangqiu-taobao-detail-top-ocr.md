@@ -45,18 +45,27 @@ source_session_id,sample_group,page_type,capture_index,block_index,text,confiden
 `taobao_detail_top_raw_ocr.csv` columns:
 
 ```text
-brand_slug,brand_name,platform,source_session_id,sample_group,screenshot_file,screenshot_path,ocr_path,raw_title,raw_price_text,raw_subsidy_text,raw_sales_text,raw_delivery_text,raw_shop_name,raw_service_text,top_source_text,parser_version,notes
+brand_slug,brand_name,platform,source_session_id,sample_group,screenshot_file,screenshot_path,ocr_path,raw_title,raw_shop_platform_badge,raw_price_text,raw_subsidy_text,raw_sales_text,raw_delivery_text,raw_sku_options_text,raw_sku_option_count_text,raw_shop_name,raw_shop_fans_text,raw_shop_score_text,raw_shop_product_quality_text,raw_shop_logistics_speed_text,raw_shop_service_score_text,raw_shop_service_guarantee_text,raw_service_text,top_source_text,parser_version,notes
 ```
 
 字段含义：
 
 - `raw_title`: 商品标题，优先取价格区后、服务区前的最长标题候选。
+- `raw_shop_platform_badge`: 商品标题附近的店铺归属标识，如 `淘宝`、`天猫`。
 - `raw_price_text`: 主价格文本，如 `券后￥28.47`、`￥23.8`。
 - `raw_subsidy_text`: 平台补贴、券、立减相关文本。
 - `raw_sales_text`: 销量/已售相关文本，如 `已售 1万+`。
 - `raw_delivery_text`: 发货/产地/配送文本，如 `山东济南`、`快递: 免运费`。
+- `raw_sku_options_text`: 顶部规格选择区可见的规格文本，如 `1斤 特级去皮... | 2斤 特级去皮...`。
+- `raw_sku_option_count_text`: 顶部规格选择区可见的规格数量文本，如 `共5款`。
 - `raw_shop_name`: 店铺名，第一版优先取 `进店逛逛` 附近或店铺信息区上方文本。
-- `raw_service_text`: 服务承诺文本，如 `7天无理由退换`、`假一赔四`、`不支持7天无理由`。
+- `raw_shop_fans_text`: 店铺粉丝数文本，如 `36.8万粉丝`。
+- `raw_shop_score_text`: 店铺评分总览文本，保留 OCR 原文。
+- `raw_shop_product_quality_text`: 店铺宝贝质量评分文本，如 `宝贝质量 4.6 中`。
+- `raw_shop_logistics_speed_text`: 店铺物流速度评分文本，如 `物流速度 4.9 高`。
+- `raw_shop_service_score_text`: 店铺服务保障/服务态度评分文本。
+- `raw_shop_service_guarantee_text`: 店铺服务保障相关原文，和商品服务承诺分开保存。
+- `raw_service_text`: 商品层面的服务承诺文本，如 `7天无理由退换`、`假一赔四`、`不支持7天无理由`。
 - `top_source_text`: 参与字段解析的顶部文本块串联，不包含评价区和长图宣传文案。
 - `notes`: 记录 `missing_title`、`missing_price`、`missing_shop` 等可人工复核的提示。
 
@@ -175,11 +184,20 @@ DETAIL_TOP_COLUMNS = [
     "screenshot_path",
     "ocr_path",
     "raw_title",
+    "raw_shop_platform_badge",
     "raw_price_text",
     "raw_subsidy_text",
     "raw_sales_text",
     "raw_delivery_text",
+    "raw_sku_options_text",
+    "raw_sku_option_count_text",
     "raw_shop_name",
+    "raw_shop_fans_text",
+    "raw_shop_score_text",
+    "raw_shop_product_quality_text",
+    "raw_shop_logistics_speed_text",
+    "raw_shop_service_score_text",
+    "raw_shop_service_guarantee_text",
     "raw_service_text",
     "top_source_text",
     "parser_version",
@@ -466,16 +484,24 @@ def test_extract_detail_top_fields_stops_before_review_and_detail_content():
     core = load_core_module()
     block = core.OcrBlock
     blocks = [
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "券后￥28.47", 0.99, 20, 920, 220, 970, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "补贴优惠共减5.43", 0.98, 230, 920, 520, 970, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 3, "已售 1万+", 0.98, 530, 920, 700, 970, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 4, "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头", 0.97, 20, 990, 710, 1060, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 5, "山东济南", 0.96, 20, 1240, 150, 1280, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 6, "快递: 免运费", 0.96, 160, 1240, 330, 1280, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 7, "7天无理由退换", 0.95, 20, 1320, 230, 1360, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 8, "绿参食品专营店", 0.96, 20, 1650, 260, 1690, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 9, "评价·6000+", 0.99, 20, 1780, 220, 1820, "screenshots/01_detail_01.jpg"),
-        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 10, "产品参数", 0.99, 20, 5000, 220, 5050, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "天猫", 0.99, 20, 875, 80, 910, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "券后￥28.47", 0.99, 20, 920, 220, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 3, "补贴优惠共减5.43", 0.98, 230, 920, 520, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 4, "已售 1万+", 0.98, 530, 920, 700, 970, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 5, "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头", 0.97, 20, 990, 710, 1060, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 6, "山东济南", 0.96, 20, 1240, 150, 1280, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 7, "快递: 免运费", 0.96, 160, 1240, 330, 1280, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 8, "7天无理由退换", 0.95, 20, 1320, 230, 1360, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 9, "1斤 特级去皮...", 0.94, 20, 1430, 210, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 10, "2斤 特级去皮...", 0.94, 230, 1430, 420, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 11, "共5款", 0.94, 610, 1430, 710, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 12, "绿参食品专营店", 0.96, 20, 1650, 260, 1690, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 13, "36.8万粉丝", 0.96, 280, 1650, 430, 1690, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 14, "宝贝质量 4.6 中", 0.96, 20, 1710, 210, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 15, "物流速度 4.9 高", 0.96, 230, 1710, 420, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 16, "服务保障 4.8 高", 0.96, 440, 1710, 630, 1750, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 17, "评价·6000+", 0.99, 20, 1780, 220, 1820, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 18, "产品参数", 0.99, 20, 5000, 220, 5050, "screenshots/01_detail_01.jpg"),
     ]
     record = core.ScreenshotManifestRecord(
         sample_group="01",
@@ -492,12 +518,21 @@ def test_extract_detail_top_fields_stops_before_review_and_detail_content():
     row = core.extract_detail_top_record(record, blocks, ocr_path="screens/01/ocr.txt")
 
     assert row["raw_price_text"] == "券后￥28.47"
+    assert row["raw_shop_platform_badge"] == "天猫"
     assert row["raw_subsidy_text"] == "补贴优惠共减5.43"
     assert row["raw_sales_text"] == "已售 1万+"
     assert row["raw_title"] == "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头"
     assert row["raw_delivery_text"] == "山东济南 | 快递: 免运费"
+    assert row["raw_sku_options_text"] == "1斤 特级去皮... | 2斤 特级去皮..."
+    assert row["raw_sku_option_count_text"] == "共5款"
     assert row["raw_service_text"] == "7天无理由退换"
     assert row["raw_shop_name"] == "绿参食品专营店"
+    assert row["raw_shop_fans_text"] == "36.8万粉丝"
+    assert row["raw_shop_score_text"] == "宝贝质量 4.6 中 | 物流速度 4.9 高 | 服务保障 4.8 高"
+    assert row["raw_shop_product_quality_text"] == "宝贝质量 4.6 中"
+    assert row["raw_shop_logistics_speed_text"] == "物流速度 4.9 高"
+    assert row["raw_shop_service_score_text"] == "服务保障 4.8 高"
+    assert row["raw_shop_service_guarantee_text"] == "服务保障 4.8 高"
     assert "评价·6000+" not in row["top_source_text"]
     assert "产品参数" not in row["top_source_text"]
     assert row["notes"] == ""
@@ -524,11 +559,16 @@ Append these helpers to the core module:
 ```python
 PRICE_RE = re.compile(r"(?:券后|券后价|到手价)?\s*[￥¥]\s*\d+(?:\.\d+)?")
 SALES_RE = re.compile(r"(?:已售|已卖|销量)\s*[\d.]+万?\+?")
+SHOP_PLATFORM_BADGES = ("淘宝", "天猫")
 STOP_MARKERS = ("评价", "问大家", "店铺推荐", "宝贝详情", "产品参数")
 SUBSIDY_MARKERS = ("补贴", "优惠", "券", "立减", "百亿")
 SERVICE_MARKERS = ("7天无理由", "假一赔", "退货", "极速退款", "坏单包退", "不支持7天无理由")
 DELIVERY_MARKERS = ("山东", "济南", "快递", "免运费", "发货", "产地")
 SHOP_MARKERS = ("旗舰店", "专营店", "店", "进店")
+SHOP_SCORE_MARKERS = ("宝贝质量", "物流速度", "服务保障", "服务态度")
+SHOP_FANS_RE = re.compile(r"[\d.]+万?粉丝")
+SKU_COUNT_RE = re.compile(r"共\s*\d+\s*款")
+SKU_OPTION_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:斤|kg|KG|克|g|G)")
 
 
 def _ordered_blocks(blocks: Iterable[OcrBlock]) -> list[OcrBlock]:
@@ -572,15 +612,53 @@ def _texts_containing(blocks: Iterable[OcrBlock], markers: tuple[str, ...]) -> l
     return [block.text for block in _ordered_blocks(blocks) if any(marker in block.text for marker in markers)]
 
 
+def _first_text_containing(blocks: Iterable[OcrBlock], markers: tuple[str, ...]) -> str:
+    for block in _ordered_blocks(blocks):
+        if any(marker in block.text for marker in markers):
+            return block.text
+    return ""
+
+
+def _shop_platform_badge(blocks: Iterable[OcrBlock]) -> str:
+    for block in _ordered_blocks(blocks):
+        text = clean_text(block.text)
+        if text in SHOP_PLATFORM_BADGES:
+            return text
+    return ""
+
+
+def _sku_option_texts(blocks: Iterable[OcrBlock]) -> list[str]:
+    return [
+        block.text
+        for block in _ordered_blocks(blocks)
+        if SKU_OPTION_RE.search(block.text) and not SKU_COUNT_RE.search(block.text)
+    ]
+
+
+def _sku_count_text(blocks: Iterable[OcrBlock]) -> str:
+    for block in _ordered_blocks(blocks):
+        match = SKU_COUNT_RE.search(block.text)
+        if match:
+            return clean_text(match.group(0))
+    return ""
+
+
 def _title_text(blocks: list[OcrBlock], price_text: str) -> str:
     candidates: list[str] = []
     for block in _ordered_blocks(blocks):
         text = block.text
+        if text in SHOP_PLATFORM_BADGES:
+            continue
         if text == price_text:
             continue
         if PRICE_RE.search(text) or SALES_RE.search(text):
             continue
-        if any(marker in text for marker in (*SUBSIDY_MARKERS, *SERVICE_MARKERS, *DELIVERY_MARKERS, *SHOP_MARKERS)):
+        if SKU_OPTION_RE.search(text) or SKU_COUNT_RE.search(text) or SHOP_FANS_RE.search(text):
+            continue
+        if any(
+            marker in text
+            for marker in (*SUBSIDY_MARKERS, *SERVICE_MARKERS, *DELIVERY_MARKERS, *SHOP_MARKERS, *SHOP_SCORE_MARKERS)
+        ):
             continue
         if len(text) >= 12:
             candidates.append(text)
@@ -599,6 +677,14 @@ def _shop_text(blocks: list[OcrBlock]) -> str:
         if "进店" not in text and "店铺" not in text:
             return text
     return shop_candidates[0] if shop_candidates else ""
+
+
+def _shop_fans_text(blocks: Iterable[OcrBlock]) -> str:
+    return _first_matching_text(blocks, SHOP_FANS_RE)
+
+
+def _shop_score_text(blocks: Iterable[OcrBlock]) -> str:
+    return _join_unique_texts(_texts_containing(blocks, SHOP_SCORE_MARKERS))
 
 
 def _notes_for_row(row: dict[str, str]) -> str:
@@ -630,11 +716,20 @@ def extract_detail_top_record(
         "screenshot_path": record.relative_path,
         "ocr_path": ocr_path,
         "raw_title": _title_text(top_blocks, price_text),
+        "raw_shop_platform_badge": _shop_platform_badge(top_blocks),
         "raw_price_text": price_text,
         "raw_subsidy_text": _join_unique_texts(_texts_containing(top_blocks, SUBSIDY_MARKERS)),
         "raw_sales_text": _first_matching_text(top_blocks, SALES_RE),
         "raw_delivery_text": _join_unique_texts(_texts_containing(top_blocks, DELIVERY_MARKERS)),
+        "raw_sku_options_text": _join_unique_texts(_sku_option_texts(top_blocks)),
+        "raw_sku_option_count_text": _sku_count_text(top_blocks),
         "raw_shop_name": _shop_text(top_blocks),
+        "raw_shop_fans_text": _shop_fans_text(top_blocks),
+        "raw_shop_score_text": _shop_score_text(top_blocks),
+        "raw_shop_product_quality_text": _first_text_containing(top_blocks, ("宝贝质量",)),
+        "raw_shop_logistics_speed_text": _first_text_containing(top_blocks, ("物流速度",)),
+        "raw_shop_service_score_text": _first_text_containing(top_blocks, ("服务保障", "服务态度")),
+        "raw_shop_service_guarantee_text": _first_text_containing(top_blocks, ("服务保障",)),
         "raw_service_text": _join_unique_texts(_texts_containing(top_blocks, SERVICE_MARKERS)),
         "top_source_text": _join_unique_texts(block.text for block in top_blocks),
         "parser_version": PARSER_VERSION,
@@ -714,11 +809,20 @@ def test_write_outputs_creates_blocks_detail_rows_ocr_text_and_metadata(tmp_path
             "screenshot_path": "screenshots/01_detail_01.jpg",
             "ocr_path": "screens/01/ocr.txt",
             "raw_title": "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头",
+            "raw_shop_platform_badge": "天猫",
             "raw_price_text": "券后￥28.47",
             "raw_subsidy_text": "",
             "raw_sales_text": "",
             "raw_delivery_text": "",
+            "raw_sku_options_text": "1斤 特级去皮... | 2斤 特级去皮...",
+            "raw_sku_option_count_text": "共5款",
             "raw_shop_name": "",
+            "raw_shop_fans_text": "",
+            "raw_shop_score_text": "",
+            "raw_shop_product_quality_text": "",
+            "raw_shop_logistics_speed_text": "",
+            "raw_shop_service_score_text": "",
+            "raw_shop_service_guarantee_text": "",
             "raw_service_text": "",
             "top_source_text": "券后￥28.47 | 山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头",
             "parser_version": "taobao_detail_top_ocr_v1",
@@ -964,8 +1068,14 @@ def test_run_extraction_writes_outputs_from_mocked_ocr(tmp_path: Path, monkeypat
         module,
         "run_ocr_image",
         lambda engine, image_path: [
+            [[[20, 875], [80, 875], [80, 910], [20, 910]], "天猫", 0.99],
             [[[20, 920], [220, 920], [220, 970], [20, 970]], "券后￥28.47", 0.99],
             [[[20, 990], [710, 990], [710, 1060], [20, 1060]], "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头", 0.97],
+            [[[20, 1430], [210, 1430], [210, 1470], [20, 1470]], "1斤 特级去皮...", 0.94],
+            [[[610, 1430], [710, 1430], [710, 1470], [610, 1470]], "共5款", 0.94],
+            [[[20, 1650], [260, 1650], [260, 1690], [20, 1690]], "绿参食品专营店", 0.96],
+            [[[280, 1650], [430, 1650], [430, 1690], [280, 1690]], "36.8万粉丝", 0.96],
+            [[[20, 1710], [210, 1710], [210, 1750], [20, 1750]], "宝贝质量 4.6 中", 0.96],
             [[[20, 1780], [220, 1780], [220, 1820], [20, 1820]], "评价·6000+", 0.99],
         ],
     )
@@ -985,9 +1095,15 @@ def test_run_extraction_writes_outputs_from_mocked_ocr(tmp_path: Path, monkeypat
     metadata = json.loads(written.metadata_json.read_text(encoding="utf-8"))
 
     assert detail_rows[0]["raw_price_text"] == "券后￥28.47"
+    assert detail_rows[0]["raw_shop_platform_badge"] == "天猫"
     assert detail_rows[0]["raw_title"] == "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头"
+    assert detail_rows[0]["raw_sku_options_text"] == "1斤 特级去皮..."
+    assert detail_rows[0]["raw_sku_option_count_text"] == "共5款"
+    assert detail_rows[0]["raw_shop_name"] == "绿参食品专营店"
+    assert detail_rows[0]["raw_shop_fans_text"] == "36.8万粉丝"
+    assert detail_rows[0]["raw_shop_product_quality_text"] == "宝贝质量 4.6 中"
     assert "评价·6000+" not in detail_rows[0]["top_source_text"]
-    assert len(block_rows) == 3
+    assert len(block_rows) == 9
     assert metadata["detail_image_count"] == 1
 ```
 
@@ -1210,7 +1326,7 @@ Get-Content -LiteralPath 'data\brands\zhangqiu_dacong\pipelines\taobao\manual_sc
 Expected:
 
 ```text
-brand_slug,brand_name,platform,source_session_id,sample_group,screenshot_file,screenshot_path,ocr_path,raw_title,raw_price_text
+brand_slug,brand_name,platform,source_session_id,sample_group,screenshot_file,screenshot_path,ocr_path,raw_title,raw_shop_platform_badge,raw_price_text
 ```
 
 The first three data rows should have non-empty `sample_group`, `screenshot_file`, `top_source_text`, and usually non-empty `raw_price_text`.
@@ -1279,11 +1395,11 @@ Run:
 ```powershell
 $out = 'data\brands\zhangqiu_dacong\pipelines\taobao\manual_screenshots\02_ocr\detail_top\20260423_taobao_search_filtered_recapture'
 Import-Csv -LiteralPath "$out\taobao_detail_top_raw_ocr.csv" |
-  Select-Object sample_group,raw_title,raw_price_text,raw_shop_name,notes |
+  Select-Object sample_group,raw_shop_platform_badge,raw_title,raw_price_text,raw_sku_option_count_text,raw_shop_name,raw_shop_fans_text,raw_shop_product_quality_text,notes |
   Format-Table -AutoSize
 ```
 
-Expected: every row has `sample_group`; rows with missing title, price, or shop contain explicit `notes`.
+Expected: every row has `sample_group`; rows with missing title, price, or shop contain explicit `notes`. `raw_shop_platform_badge`, `raw_sku_option_count_text`, and shop score fields may be empty when OCR cannot see those page elements.
 
 - [ ] **Step 7: 提交真实 OCR 输出**
 
