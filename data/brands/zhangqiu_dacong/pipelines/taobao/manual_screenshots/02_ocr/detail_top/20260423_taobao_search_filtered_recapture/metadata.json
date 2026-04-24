@@ -1,0 +1,16 @@
+{
+  "source_session_id": "20260423_taobao_search_filtered_recapture",
+  "source_session_root": "data/brands/zhangqiu_dacong/pipelines/taobao/manual_screenshots/01_raw/sessions/20260423_taobao_search_filtered_recapture",
+  "brand_slug": "zhangqiu_dacong",
+  "brand_name": "章丘大葱",
+  "platform": "taobao",
+  "stage_name": "manual_screenshot_detail_top_ocr",
+  "ocr_engine": "rapidocr_onnxruntime",
+  "min_confidence": 0.5,
+  "detail_image_count": 40,
+  "ocr_block_count": 1643,
+  "detail_row_count": 40,
+  "parser_version": "taobao_detail_top_ocr_v1",
+  "created_at": "2026-04-24T16:37:48+08:00",
+  "notes": "Full detail screenshots are OCRed for audit, but field extraction only uses top product information before review/detail content."
+}
