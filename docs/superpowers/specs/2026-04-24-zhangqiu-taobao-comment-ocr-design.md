@@ -1,64 +1,64 @@
-# Zhangqiu Taobao Comment OCR Design
+# 章丘淘宝评论 OCR 设计
 
-## Goal
+## 目标
 
-Build a first-pass OCR pipeline for the 2026-04-23 Zhangqiu Taobao manual comment screenshots. The pipeline should convert each visible, valid comment into one structured row while preserving OCR evidence and excluded samples for review.
+为 2026-04-23 这一批章丘大葱淘宝人工评论截图构建一条第一版 OCR 管线。该管线需要把每一条当前可见且有效的评论转换为一行结构化数据，同时保留 OCR 证据和被排除样本，以便后续复核。
 
-This OCR stage is scoped to the current visible comments in the existing screenshot batch only. It does not attempt to collect all comments for each product and does not modify the existing Taobao listings or comment-target pipelines.
+这一 OCR 阶段只处理当前截图批次中可见的评论，不尝试为每个商品采集全部评论，也不修改现有的淘宝 listings 或 comment-target 管线。
 
-## Scope
+## 范围
 
-This design covers:
+本设计包括：
 
-- Reading `page_type == comment` screenshots from the existing manual screenshot session.
-- Running full-image OCR on each comment screenshot.
-- Grouping OCR blocks into comment candidates.
-- Emitting one row per visible valid comment.
-- Excluding obviously invalid or non-comment content into a separate reviewable table.
-- Linking each comment row back to its paired detail screenshot and copying the paired detail title and shop name.
+- 从现有人工截图 session 中读取 `page_type == comment` 的截图。
+- 对每张评论截图运行整图 OCR。
+- 将 OCR blocks 归组为评论候选项。
+- 为每条当前可见且有效的评论输出一行数据。
+- 将明显无效或非评论内容输出到单独的复核表中。
+- 将每条评论回链到配对的详情页截图，并复制对应的详情页标题和店铺名。
 
-This design does not cover:
+本设计不包括：
 
-- Additional screenshot capture.
-- Full-product comment crawling.
-- Sentiment analysis, topic coding, or downstream research labels.
-- Writing into existing Taobao `comments/` pipeline tables.
+- 额外截图采集。
+- 商品级全量评论抓取。
+- 情感分析、主题编码或下游研究标签。
+- 写入现有淘宝 `comments/` 管线表。
 
-## Source Data
+## 源数据
 
-Source session:
+源 session：
 
 ```text
 data/brands/zhangqiu_dacong/pipelines/taobao/manual_screenshots/01_raw/sessions/20260423_taobao_search_filtered_recapture/
 ```
 
-The screenshot manifest already contains paired rows like:
+截图 manifest 中已经存在成对记录，例如：
 
 ```text
 01_detail_01.jpg
 01_comment_01.jpg
 ```
 
-The stable join key across detail and comment outputs is:
+详情页输出与评论页输出之间稳定的关联键为：
 
 ```text
 source_session_id + sample_group
 ```
 
-Where:
+其中：
 
-- `source_session_id` is `20260423_taobao_search_filtered_recapture`
-- `sample_group` is `01` through `40`
+- `source_session_id` 为 `20260423_taobao_search_filtered_recapture`
+- `sample_group` 为 `01` 到 `40`
 
-## Output Location
+## 输出位置
 
-Comment OCR outputs live in a new sibling directory:
+评论 OCR 输出放在一个新的同级目录中：
 
 ```text
 data/brands/zhangqiu_dacong/pipelines/taobao/manual_screenshots/02_ocr/comments/20260423_taobao_search_filtered_recapture/
 ```
 
-The pipeline writes:
+该管线会写出：
 
 ```text
 ocr_text_by_screenshot.csv
@@ -68,31 +68,31 @@ metadata.json
 screens/<sample_group>/ocr.txt
 ```
 
-This keeps comment OCR outputs separate from:
+这样可以将评论 OCR 输出与以下目录明确分开：
 
 - `manual_screenshots/02_ocr/detail_top/`
 - `data/brands/zhangqiu_dacong/pipelines/taobao/listings/`
 - `data/brands/zhangqiu_dacong/pipelines/taobao/comments/`
 
-## Architecture
+## 架构
 
-The pipeline should reuse the same broad pattern as the detail-top OCR implementation:
+这条评论 OCR 管线应复用详情页顶部 OCR 的总体模式：
 
-1. Read the manifest and keep only `page_type == comment`.
-2. Run RapidOCR on the full screenshot.
-3. Normalize OCR output into sortable text blocks with geometry.
-4. Persist all OCR blocks for audit.
-5. Filter obvious UI noise and invalid review text.
-6. Group remaining blocks into comment candidates using vertical layout and metadata cues.
-7. Parse each candidate into structured fields.
-8. Write valid comments to the main output and excluded candidates to the exclusion output.
-9. Backfill paired detail title and paired detail shop name by joining on `source_session_id + sample_group`.
+1. 读取 manifest，仅保留 `page_type == comment`。
+2. 对整张截图运行 RapidOCR。
+3. 将 OCR 输出标准化为带坐标信息、可排序的文本 blocks。
+4. 将全部 OCR blocks 持久化，作为审计证据。
+5. 过滤明显的 UI 噪声和无效评论文本。
+6. 依据纵向布局和元数据线索，将剩余 blocks 归组为评论候选项。
+7. 将每个候选项解析为结构化字段。
+8. 将有效评论写入主输出表，将被排除候选项写入 exclusion 输出表。
+9. 通过 `source_session_id + sample_group` 关联详情页 OCR 输出，并回填配对详情页标题和店铺名。
 
-The OCR stage must prefer traceability over aggressive normalization. Every parsed comment row should remain explainable through `comment_source_text`, per-screen OCR text files, and block-level OCR records.
+这一 OCR 阶段必须优先保证可追溯性，而不是做激进归一化。每一行解析后的评论都应当能通过 `comment_source_text`、逐屏 OCR 文本文件以及 block 级 OCR 记录进行解释和回查。
 
-## File Structure
+## 文件结构
 
-Planned files:
+计划中的文件：
 
 ```text
 scripts/taobao/06_extract_comments_from_screenshots_ocr_core.py
@@ -101,33 +101,33 @@ tests/taobao/test_comment_ocr.py
 tests/taobao/test_comment_ocr_cli.py
 ```
 
-Responsibilities:
+职责划分：
 
 - `06_extract_comments_from_screenshots_ocr_core.py`
-  - OCR block normalization
-  - comment manifest filtering
-  - candidate grouping
-  - field extraction
-  - exclusion classification
-  - CSV and metadata writing
+  - OCR block 标准化
+  - comment manifest 过滤
+  - 候选评论归组
+  - 字段提取
+  - 排除分类
+  - CSV 和 metadata 写入
 
 - `06_extract_comments_from_screenshots_ocr.py`
-  - CLI argument parsing
-  - OCR engine creation
-  - session loading
-  - batch execution
+  - CLI 参数解析
+  - OCR 引擎创建
+  - session 读取
+  - 批量执行
 
 - `test_comment_ocr.py`
-  - pure-function tests with hand-written OCR blocks
+  - 使用手写 OCR blocks 的纯函数测试
 
 - `test_comment_ocr_cli.py`
-  - CLI tests with mocked OCR engine
+  - 使用 mock OCR 引擎的 CLI 测试
 
-## Evidence Output
+## 证据输出
 
 ### `ocr_text_by_screenshot.csv`
 
-The block-level evidence table should keep the same geometry schema used by detail OCR:
+block 级证据表沿用详情页 OCR 使用的相同几何字段结构：
 
 ```text
 source_session_id,sample_group,page_type,capture_index,block_index,text,confidence,bounds,left,top,right,bottom,center_x,center_y,screenshot_path
@@ -135,13 +135,13 @@ source_session_id,sample_group,page_type,capture_index,block_index,text,confiden
 
 ### `screens/<sample_group>/ocr.txt`
 
-Each screenshot should also have a plain-text OCR dump written in top-to-bottom order for quick inspection.
+每张截图还应输出一份按从上到下顺序排列的纯文本 OCR dump，便于快速人工检查。
 
-## Main Output Schema
+## 主输出表结构
 
 ### `taobao_comment_raw_ocr.csv`
 
-Each row is one visible valid comment:
+每一行代表一条当前可见且有效的评论：
 
 ```text
 brand_slug
@@ -188,23 +188,23 @@ parser_version
 notes
 ```
 
-Field guidance:
+字段说明：
 
-- `detail_title_text` and `detail_shop_name` are copied from the paired detail OCR output.
-- `detail_screenshot_file` should usually be `<sample_group>_detail_01.jpg`.
-- `comment_id` should be deterministic and unique within the batch, for example based on `brand_slug`, `sample_group`, and `comment_index`.
-- `raw_user_level_text` is the OCR text for the user-level or identity marker shown to the right of the username.
-- `raw_purchase_quantity_text` stores purchase quantity text if visible.
-- `raw_repurchase_text` stores explicit repurchase wording.
-- `raw_comment_tag_text` stores visible platform review tags when present.
-- `raw_extra_metadata_text` stores extra comment-adjacent text that cannot be confidently mapped to another field.
-- `like_count_value` is a parsed integer only when the OCR text is unambiguous; otherwise leave it empty and preserve only `raw_like_count_text`.
+- `detail_title_text` 和 `detail_shop_name` 从配对详情页 OCR 输出复制而来。
+- `detail_screenshot_file` 通常应为 `<sample_group>_detail_01.jpg`。
+- `comment_id` 应该是确定性的，并且在这一批数据中唯一，例如基于 `brand_slug`、`sample_group` 和 `comment_index` 生成。
+- `raw_user_level_text` 是显示在用户名右侧的用户等级或身份文字的 OCR 原文。
+- `raw_purchase_quantity_text` 保存可见的购买数量文本。
+- `raw_repurchase_text` 保存明确的回购相关表述。
+- `raw_comment_tag_text` 保存平台可见的评论标签。
+- `raw_extra_metadata_text` 保存无法高置信映射到其他字段的评论相关附加文本。
+- `like_count_value` 只有在 OCR 文本可以无歧义解析为整数时才填写；否则留空，并仅保留 `raw_like_count_text`。
 
-## Exclusion Output
+## 排除输出表
 
 ### `taobao_comment_exclusion_sample.csv`
 
-Each row is an excluded candidate or excluded text fragment:
+每一行表示一个被排除的候选项或被排除的文本片段：
 
 ```text
 brand_slug
@@ -222,38 +222,38 @@ parser_version
 notes
 ```
 
-This table exists so invalid or filtered-out content can still be audited.
+该表存在的目的，是为了让无效内容或被过滤内容仍然可以被审计和回看。
 
-## Comment Grouping Rules
+## 评论归组规则
 
-The grouping phase should operate on OCR blocks sorted by:
+归组阶段应当基于以下排序后的 OCR blocks 进行处理：
 
 ```text
 top, left, block_index
 ```
 
-Grouping logic should rely on a combination of:
+归组逻辑应依赖以下组合信号：
 
-- Vertical proximity
-- Known comment metadata markers
-- Known reply/follow-up markers
-- The difference between short metadata blocks and longer body text blocks
+- 纵向距离接近
+- 已知的评论元数据标记
+- 已知的回复或追评标记
+- 短元数据 block 与长正文 block 的差异
 
-Candidate grouping assumptions:
+候选评论归组的基本假设：
 
-- A comment candidate may contain username, VIP text, level text, rating text, body, time, SKU, image indicator, repurchase wording, follow-up text, likes, and seller reply.
-- Some fields may be absent even for valid comments.
-- Topmost and bottommost visible comments may be truncated.
+- 一个评论候选项可能包含用户名、VIP 文本、等级文本、评价等级、正文、时间、SKU、图片标记、回购表述、追评文本、点赞数和商家回复。
+- 某些字段即使对于有效评论也可能缺失。
+- 截图顶部和底部可见的评论可能被裁切。
 
-The grouping logic should be conservative. If two adjacent comment bodies cannot be reliably separated, the candidate should stay low-confidence rather than being forced into a high-confidence structured row.
+归组逻辑应保持保守。如果两段相邻评论正文无法被可靠分开，则该候选项应保留为低置信，而不是被强行写成高置信结构化结果。
 
-## Confidence and Truncation
+## 置信度与裁切标记
 
-Every output row should include quality markers.
+每一条输出行都应包含质量标记。
 
 ### `parse_confidence`
 
-Allowed values:
+允许值：
 
 ```text
 high
@@ -261,15 +261,15 @@ medium
 low
 ```
 
-Rules:
+规则：
 
-- `high`: A reasonably complete body plus at least one supporting metadata field such as user, time, or SKU.
-- `medium`: A complete-looking body with weaker metadata support.
-- `low`: A likely comment with missing structure, strong OCR corruption, or obvious partial capture.
+- `high`：正文较完整，并且至少存在一个辅助元数据字段，例如用户、时间或 SKU。
+- `medium`：正文看起来完整，但元数据支持较弱。
+- `low`：看起来像评论，但结构缺失明显、OCR 损坏较重，或存在明显的局部截断。
 
 ### `is_truncated`
 
-Allowed values:
+允许值：
 
 ```text
 0
@@ -278,7 +278,7 @@ Allowed values:
 
 ### `truncation_position`
 
-Allowed values:
+允许值：
 
 ```text
 none
@@ -286,11 +286,11 @@ top
 bottom
 ```
 
-Rows with cropped top or bottom content should remain in the main output if they still contain useful comment body text, but they must be marked low-confidence and truncated.
+对于顶部或底部被裁切的评论，只要仍然保留了有用的正文内容，就应保留在主输出表中，但必须标记为低置信且带有裁切标记。
 
-## Layout Warnings
+## 布局警告
 
-`layout_warning` should be empty when nothing suspicious is detected. Otherwise it may contain values such as:
+如果没有发现可疑情况，`layout_warning` 应为空。否则可以包含如下取值：
 
 ```text
 possible_stitch_gap
@@ -299,13 +299,13 @@ bottom_cutoff
 top_cutoff
 ```
 
-This field is intended for screenshot-layout problems such as long-image stitching errors or abrupt block gaps that make grouping less trustworthy.
+这个字段用于标记截图布局问题，例如长图拼接错误，或 block 之间出现异常断裂，导致评论归组可信度下降。
 
-## Invalid Comment Exclusion Rules
+## 无效评论排除规则
 
-The first-pass exclusion rules should remove obvious non-analytic content while keeping borderline valid text reviewable.
+第一版排除规则应当去掉明显不具研究价值的内容，同时保留边界情况供复核。
 
-Planned exclusion reasons:
+计划中的 `exclude_reason` 包括：
 
 ```text
 default_positive_review
@@ -317,64 +317,64 @@ truncated_without_body
 no_comment_body
 ```
 
-Interpretation:
+解释如下：
 
-- `default_positive_review`: System-generated positive review with no meaningful user text.
-- `too_short_generic`: Minimal generic text with no analytical value.
-- `navigation_or_filter_text`: Sorting, filtering, tabs, buttons, and navigation.
-- `shop_or_product_noise`: Product title remnants, recommendation text, or shop UI noise.
-- `duplicate_stitch_fragment`: Duplicate fragments introduced by long-image stitching overlap.
-- `truncated_without_body`: A cropped fragment that lacks usable comment body text.
-- `no_comment_body`: Candidate contains metadata but no usable review body.
+- `default_positive_review`：系统生成的默认好评，没有实质用户文本。
+- `too_short_generic`：过短且信息量极低的泛化评论文本。
+- `navigation_or_filter_text`：排序、筛选、页签、按钮和导航文本。
+- `shop_or_product_noise`：商品标题残留、推荐文案或店铺 UI 噪声。
+- `duplicate_stitch_fragment`：长图拼接重叠引入的重复片段。
+- `truncated_without_body`：被裁切且没有可用评论正文的片段。
+- `no_comment_body`：候选项中存在元数据，但没有可用评论正文。
 
-Important distinction:
+需要强调的区分规则：
 
-- A short but meaningful review such as a concise freshness or quantity observation should stay in the main table.
-- A partial comment with useful body text should stay in the main table but be marked low-confidence.
+- 一条很短但有明确意义的评论，例如关于新鲜度或分量的简短评价，应保留在主表中。
+- 一条部分裁切但仍有可用正文的评论，也应保留在主表中，但标记为低置信。
 
-## Field Extraction Rules
+## 字段提取规则
 
-First-pass extraction should prefer raw OCR text over aggressive normalization.
+第一版字段提取应优先保留 OCR 原文，而不是做激进标准化。
 
-Specific field expectations:
+主要字段预期如下：
 
-- `raw_rating_text`: values such as `超赞`, `一般`, `糟糕`
-- `raw_user_vip_text`: values such as `88VIP`
-- `raw_user_level_text`: user status or level text to the right of the username
-- `raw_purchase_quantity_text`: phrases describing purchase count
-- `raw_comment_time_text`: visible review timestamp
-- `raw_sku_text`: purchased variant or specification text
-- `raw_repurchase_text`: explicit repurchase statements
-- `raw_image_marker_text`: visible image marker text indicating pictures are attached
-- `raw_followup_text`: visible follow-up review text
-- `raw_followup_time_text`: timestamp associated with follow-up review
-- `raw_like_count_text`: visible like count text
-- `raw_seller_reply_text`: merchant reply text if present
+- `raw_rating_text`：如 `超赞`、`一般`、`糟糕`
+- `raw_user_vip_text`：如 `88VIP`
+- `raw_user_level_text`：显示在用户名右侧的用户状态或等级文本
+- `raw_purchase_quantity_text`：描述购买件数的文本
+- `raw_comment_time_text`：可见的评论时间戳
+- `raw_sku_text`：购买的规格或变体文本
+- `raw_repurchase_text`：明确的回购表述
+- `raw_image_marker_text`：表示附图存在的可见文本
+- `raw_followup_text`：可见的追评文本
+- `raw_followup_time_text`：与追评相关的时间文本
+- `raw_like_count_text`：可见的点赞数文本
+- `raw_seller_reply_text`：商家回复文本
 
-Boolean and parsed helpers:
+布尔和解析辅助字段：
 
-- `has_88vip = 1` when `raw_user_vip_text` clearly indicates 88VIP, else `0`
-- `has_image = 1` when the candidate visibly indicates attached pictures, else `0`
-- `has_followup = 1` when follow-up text is present, else `0`
-- `has_seller_reply = 1` when seller reply text is present, else `0`
-- `is_repurchase = 1` when repurchase wording is confidently detected, else `0`
-- `like_count_value` should only be filled when a reliable integer can be parsed
+- 当 `raw_user_vip_text` 明确表示 88VIP 时，`has_88vip = 1`，否则为 `0`
+- 当候选项中可见附图标记时，`has_image = 1`，否则为 `0`
+- 当存在追评文本时，`has_followup = 1`，否则为 `0`
+- 当存在商家回复文本时，`has_seller_reply = 1`，否则为 `0`
+- 当能高置信识别出回购表述时，`is_repurchase = 1`，否则为 `0`
+- `like_count_value` 只有在可以可靠解析为整数时才填写
 
-## Linking to Detail OCR
+## 与详情页 OCR 的关联
 
-The comment OCR pipeline must enrich each comment row from the paired detail OCR output located under:
+评论 OCR 管线必须从以下配对详情页 OCR 输出中补充字段：
 
 ```text
 data/brands/zhangqiu_dacong/pipelines/taobao/manual_screenshots/02_ocr/detail_top/20260423_taobao_search_filtered_recapture/taobao_detail_top_raw_ocr.csv
 ```
 
-Join rule:
+关联规则：
 
 ```text
 source_session_id + sample_group
 ```
 
-Fields copied from detail OCR:
+从详情页 OCR 复制的字段为：
 
 ```text
 detail_title_text
@@ -382,13 +382,13 @@ detail_shop_name
 detail_screenshot_file
 ```
 
-The pipeline should not copy detail price text into the comment table.
+评论表中不应复制详情页价格字段。
 
-## CLI Behavior
+## CLI 行为
 
-The comment OCR CLI should mirror the detail OCR CLI structure.
+评论 OCR 的 CLI 应与详情页 OCR CLI 保持相似结构。
 
-Expected arguments:
+预期参数：
 
 ```text
 --session-root
@@ -398,61 +398,61 @@ Expected arguments:
 --overwrite
 ```
 
-Behavior:
+行为要求：
 
-- Read source metadata and screenshot manifest from the provided session root.
-- Keep only comment screenshots.
-- Build the default output directory under `manual_screenshots/02_ocr/comments/`.
-- Run OCR and print per-screenshot progress.
-- Support small probe runs through `--max-images`.
-- Refuse to write into an existing output directory unless `--overwrite` is given.
+- 从提供的 session root 中读取源 metadata 和 screenshot manifest。
+- 只保留评论截图。
+- 默认输出目录应位于 `manual_screenshots/02_ocr/comments/` 下。
+- 执行 OCR 时逐图打印进度。
+- 通过 `--max-images` 支持小规模 probe 试跑。
+- 当输出目录已存在且未提供 `--overwrite` 时，应拒绝写入。
 
-## Testing Strategy
+## 测试策略
 
-Tests should avoid running real OCR in unit tests.
+单元测试应避免运行真实 OCR。
 
-Core tests should cover:
+核心测试应覆盖：
 
-- OCR block normalization
-- comment-manifest filtering
-- grouping multiple comments in one screenshot
-- field extraction for rating, username, 88VIP, user level, purchase quantity, time, SKU, repurchase text, image markers, follow-up, likes, and seller reply
-- exclusion of default positive reviews and UI noise
-- truncation handling
-- layout warning handling
-- detail-row backfill by `source_session_id + sample_group`
-- output writing for main table, exclusion table, block evidence, and metadata
+- OCR block 标准化
+- comment manifest 过滤
+- 单张截图中多条评论的归组
+- 评价等级、用户名、88VIP、用户等级、购买数量、时间、SKU、回购文本、图片标记、追评、点赞数和商家回复的字段提取
+- 默认好评和 UI 噪声的排除
+- 裁切处理
+- 布局警告处理
+- 基于 `source_session_id + sample_group` 的详情页字段回填
+- 主表、排除表、block 证据和 metadata 的输出写入
 
-CLI tests should cover:
+CLI 测试应覆盖：
 
-- default output directory calculation
-- mocked OCR execution for a small comment screenshot batch
+- 默认输出目录计算
+- 使用 mock OCR 的小批次评论截图执行
 - `--max-images`
-- existing output directory refusal
+- 已存在输出目录时的拒绝逻辑
 
-## Risks and First-Pass Limits
+## 风险与第一版限制
 
-Known risks:
+已知风险：
 
-- Long stitched screenshots may duplicate or split comments.
-- OCR corruption may damage rating labels, VIP badges, or numeric counts.
-- Top and bottom comments may be partially visible only.
-- Username, SKU, and time blocks may appear on separate lines and not always maintain stable order.
+- 长拼接截图可能导致评论重复或被切裂。
+- OCR 损坏可能影响评价等级、VIP 标识和数字字段识别。
+- 顶部和底部评论可能只部分可见。
+- 用户名、SKU 和时间文本可能分布在多行中，且顺序不稳定。
 
-First-pass behavior should favor:
+第一版应优先做到：
 
-- Preserving evidence
-- Conservative grouping
-- Low-confidence marking instead of overfitting
-- Separate exclusion output instead of silent drops
+- 保留证据
+- 保守归组
+- 通过低置信标记替代过度拟合
+- 使用单独的 exclusion 输出，而不是静默丢弃
 
-## Success Criteria
+## 成功标准
 
-The first implementation is successful when:
+当满足以下条件时，第一版实现可视为成功：
 
-- All 40 comment screenshots can be OCR-processed from the existing session.
-- The pipeline emits a block-level evidence table, one-row-per-valid-comment table, exclusion table, metadata, and per-screen OCR text files.
-- Comment rows are linked to their paired detail screenshot by `source_session_id + sample_group`.
-- `detail_title_text` and `detail_shop_name` are backfilled onto comment rows.
-- Invalid review patterns are excluded into a separate table with explicit `exclude_reason`.
-- The code is covered by pure-function tests and mocked CLI tests.
+- 现有 session 中的 40 张评论截图都可以被 OCR 处理。
+- 管线能够输出 block 级证据表、每条有效评论一行的主表、排除表、metadata 和逐屏 OCR 文本文件。
+- 评论行可以通过 `source_session_id + sample_group` 关联到对应详情页截图。
+- `detail_title_text` 和 `detail_shop_name` 已成功回填到评论行上。
+- 无效评论模式会被排除到单独表中，并带有明确的 `exclude_reason`。
+- 代码覆盖纯函数测试和 mock CLI 测试。
