@@ -35,6 +35,11 @@ OCR_BLOCK_COLUMNS = [
     "center_x",
     "center_y",
     "screenshot_path",
+    "source_detail_image",
+    "band_id",
+    "band_name",
+    "band_top",
+    "band_bottom",
 ]
 
 DETAIL_TOP_COLUMNS = [
@@ -82,6 +87,11 @@ class OcrBlock:
     right: int
     bottom: int
     screenshot_path: str
+    source_detail_image: str = ""
+    band_id: int = 0
+    band_name: str = ""
+    band_top: int = 0
+    band_bottom: int = 0
 
     @property
     def bounds(self) -> str:
@@ -128,6 +138,22 @@ def clean_text(value: str) -> str:
     return re.sub(r"\s+", " ", str(value)).strip()
 
 
+def _nominal_band_for_block(top: int, bottom: int) -> DetailBand | None:
+    center_y = (top + bottom) / 2
+    for index, (name, band_top, band_bottom) in enumerate(BAND_LAYOUT, start=1):
+        in_band = band_top <= center_y < band_bottom
+        if index == len(BAND_LAYOUT):
+            in_band = band_top <= center_y <= band_bottom
+        if in_band:
+            return DetailBand(
+                band_name=name,
+                band_index=index,
+                band_top=band_top,
+                band_bottom=band_bottom,
+            )
+    return None
+
+
 def ocr_result_to_blocks(
     *,
     source_session_id: str,
@@ -152,6 +178,11 @@ def ocr_result_to_blocks(
         clean = clean_text(str(text))
         if not clean:
             continue
+        left = round(min(xs))
+        top = round(min(ys))
+        right = round(max(xs))
+        bottom = round(max(ys))
+        band = _nominal_band_for_block(top, bottom)
         blocks.append(
             OcrBlock(
                 source_session_id=source_session_id,
@@ -161,11 +192,16 @@ def ocr_result_to_blocks(
                 block_index=len(blocks) + 1,
                 text=clean,
                 confidence=confidence_value,
-                left=round(min(xs)),
-                top=round(min(ys)),
-                right=round(max(xs)),
-                bottom=round(max(ys)),
+                left=left,
+                top=top,
+                right=right,
+                bottom=bottom,
                 screenshot_path=screenshot_path,
+                source_detail_image=screenshot_path,
+                band_id=band.band_index if band is not None else 0,
+                band_name=band.band_name if band is not None else "",
+                band_top=band.band_top if band is not None else 0,
+                band_bottom=band.band_bottom if band is not None else 0,
             )
         )
     return blocks
@@ -304,6 +340,35 @@ def _top_blocks(blocks: Iterable[OcrBlock]) -> list[OcrBlock]:
     return [block for block in ordered if block.top < stop_top and block.top <= 1900]
 
 
+def _band_for_block(block: OcrBlock) -> DetailBand | None:
+    if block.band_name and block.band_id > 0:
+        return DetailBand(
+            band_name=block.band_name,
+            band_index=block.band_id,
+            band_top=block.band_top,
+            band_bottom=block.band_bottom,
+        )
+    return _nominal_band_for_block(block.top, block.bottom)
+
+
+def blocks_for_band(
+    blocks: Iterable[OcrBlock],
+    band_name: str,
+    *,
+    source_detail_image: str | None = None,
+) -> list[OcrBlock]:
+    matched: list[OcrBlock] = []
+    for block in blocks:
+        if source_detail_image is not None:
+            block_source = block.source_detail_image or block.screenshot_path
+            if block_source != source_detail_image:
+                continue
+        band = _band_for_block(block)
+        if band is not None and band.band_name == band_name:
+            matched.append(block)
+    return _ordered_blocks(matched)
+
+
 def _join_unique_texts(texts: Iterable[str]) -> str:
     seen: set[str] = set()
     parts: list[str] = []
@@ -431,7 +496,12 @@ def extract_detail_top_record(
     ocr_path: str,
 ) -> dict[str, str]:
     top_blocks = _top_blocks(blocks)
-    price_text = _first_matching_text(top_blocks, PRICE_RE)
+    title_price_blocks = blocks_for_band(top_blocks, "title_price", source_detail_image=record.relative_path)
+    service_blocks = blocks_for_band(top_blocks, "service", source_detail_image=record.relative_path)
+    sku_blocks = blocks_for_band(top_blocks, "sku", source_detail_image=record.relative_path)
+    shop_blocks = blocks_for_band(top_blocks, "shop", source_detail_image=record.relative_path)
+
+    price_text = _first_matching_text(title_price_blocks, PRICE_RE)
     row = {
         "brand_slug": record.brand_slug,
         "brand_name": record.brand_name,
@@ -441,24 +511,24 @@ def extract_detail_top_record(
         "screenshot_file": record.file_name,
         "screenshot_path": record.relative_path,
         "ocr_path": ocr_path,
-        "raw_title": _title_text(top_blocks, price_text),
-        "raw_shop_platform_badge": _shop_platform_badge(top_blocks),
+        "raw_title": _title_text(title_price_blocks, price_text),
+        "raw_shop_platform_badge": _shop_platform_badge(title_price_blocks),
         "raw_price_text": price_text,
         "raw_subsidy_text": _join_unique_texts(
-            text for text in _texts_containing(top_blocks, SUBSIDY_MARKERS) if text != price_text
+            text for text in _texts_containing(title_price_blocks, SUBSIDY_MARKERS) if text != price_text
         ),
-        "raw_sales_text": _first_matching_text(top_blocks, SALES_RE),
-        "raw_delivery_text": _join_unique_texts(_delivery_texts(top_blocks)),
-        "raw_sku_options_text": _join_unique_texts(_sku_option_texts(top_blocks)),
-        "raw_sku_option_count_text": _sku_count_text(top_blocks),
-        "raw_shop_name": _shop_text(top_blocks),
-        "raw_shop_fans_text": _shop_fans_text(top_blocks),
-        "raw_shop_score_text": _shop_score_text(top_blocks),
-        "raw_shop_product_quality_text": _first_text_containing(top_blocks, ("宝贝质量",)),
-        "raw_shop_logistics_speed_text": _first_text_containing(top_blocks, ("物流速度",)),
-        "raw_shop_service_score_text": _first_text_containing(top_blocks, ("服务保障", "服务态度")),
-        "raw_shop_service_guarantee_text": _first_text_containing(top_blocks, ("服务保障",)),
-        "raw_service_text": _join_unique_texts(_texts_containing(top_blocks, SERVICE_MARKERS)),
+        "raw_sales_text": _first_matching_text(title_price_blocks, SALES_RE),
+        "raw_delivery_text": _join_unique_texts(_delivery_texts(service_blocks)),
+        "raw_sku_options_text": _join_unique_texts(_sku_option_texts(sku_blocks)),
+        "raw_sku_option_count_text": _sku_count_text(sku_blocks),
+        "raw_shop_name": _shop_text(shop_blocks),
+        "raw_shop_fans_text": _shop_fans_text(shop_blocks),
+        "raw_shop_score_text": _shop_score_text(shop_blocks),
+        "raw_shop_product_quality_text": _first_text_containing(shop_blocks, ("宝贝质量",)),
+        "raw_shop_logistics_speed_text": _first_text_containing(shop_blocks, ("物流速度",)),
+        "raw_shop_service_score_text": _first_text_containing(shop_blocks, ("服务保障", "服务态度")),
+        "raw_shop_service_guarantee_text": _first_text_containing(shop_blocks, ("服务保障",)),
+        "raw_service_text": _join_unique_texts(_texts_containing(service_blocks, SERVICE_MARKERS)),
         "top_source_text": _join_unique_texts(block.text for block in top_blocks),
         "parser_version": PARSER_VERSION,
         "notes": "",
@@ -468,7 +538,13 @@ def extract_detail_top_record(
 
 
 def ocr_block_to_record(block: OcrBlock) -> dict[str, object]:
+    band = _band_for_block(block)
     record = asdict(block)
+    record["source_detail_image"] = block.source_detail_image or block.screenshot_path
+    record["band_id"] = band.band_index if band is not None else 0
+    record["band_name"] = band.band_name if band is not None else ""
+    record["band_top"] = band.band_top if band is not None else 0
+    record["band_bottom"] = band.band_bottom if band is not None else 0
     record["bounds"] = block.bounds
     record["center_x"] = block.center_x
     record["center_y"] = block.center_y
