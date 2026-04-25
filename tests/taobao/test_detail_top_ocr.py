@@ -158,6 +158,27 @@ def test_extract_detail_top_fields_stops_before_review_and_detail_content():
     assert row["notes"] == ""
 
 
+def test_build_detail_bands_keeps_top_2400_and_emits_four_named_bands():
+    core = load_core_module()
+    bands = core.build_detail_bands(image_width=750, image_height=4000, top_height=core.TOP_HEIGHT)
+
+    assert core.TOP_HEIGHT == 2400
+    assert [band.band_name for band in bands] == ["title_price", "service", "sku", "shop"]
+    assert [band.band_index for band in bands] == [1, 2, 3, 4]
+    assert [band.band_top for band in bands] == [0, 980, 1260, 1760]
+    assert [band.band_bottom for band in bands] == [980, 1260, 1760, 2400]
+
+
+def test_build_detail_bands_clips_bottoms_to_small_image_height():
+    core = load_core_module()
+
+    bands = core.build_detail_bands(image_width=750, image_height=1500, top_height=2400)
+
+    assert [band.band_name for band in bands] == ["title_price", "service", "sku", "shop"]
+    assert all(band.band_bottom <= 1500 for band in bands)
+    assert bands[-1].band_bottom == 1500
+
+
 def test_write_outputs_creates_blocks_detail_rows_ocr_text_and_metadata(tmp_path: Path):
     core = load_core_module()
     block = core.OcrBlock

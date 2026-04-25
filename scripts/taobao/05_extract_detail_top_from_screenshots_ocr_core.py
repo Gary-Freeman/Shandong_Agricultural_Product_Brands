@@ -11,6 +11,13 @@ from typing import Iterable
 PARSER_VERSION = "taobao_detail_top_ocr_v1"
 PLATFORM = "taobao"
 DETAIL_PAGE_TYPE = "detail"
+TOP_HEIGHT = 2400
+BAND_LAYOUT = (
+    ("title_price", 0, 980),
+    ("service", 980, 1260),
+    ("sku", 1260, 1760),
+    ("shop", 1760, TOP_HEIGHT),
+)
 
 OCR_BLOCK_COLUMNS = [
     "source_session_id",
@@ -109,6 +116,14 @@ class OcrOutputPaths:
     metadata_json: Path
 
 
+@dataclass(frozen=True, slots=True)
+class DetailBand:
+    band_name: str
+    band_index: int
+    band_top: int
+    band_bottom: int
+
+
 def clean_text(value: str) -> str:
     return re.sub(r"\s+", " ", str(value)).strip()
 
@@ -197,6 +212,25 @@ SKU_OPTION_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:斤|kg|KG|克|g|G)")
 
 def _ordered_blocks(blocks: Iterable[OcrBlock]) -> list[OcrBlock]:
     return sorted(list(blocks), key=lambda item: (item.top, item.left, item.block_index))
+
+
+def build_detail_bands(
+    *,
+    image_width: int,
+    image_height: int,
+    top_height: int = TOP_HEIGHT,
+) -> list[DetailBand]:
+    _ = image_width
+    clipped_bottom = min(image_height, top_height)
+    return [
+        DetailBand(
+            band_name=name,
+            band_index=index,
+            band_top=min(top, clipped_bottom),
+            band_bottom=min(bottom, clipped_bottom),
+        )
+        for index, (name, top, bottom) in enumerate(BAND_LAYOUT, start=1)
+    ]
 
 
 def _top_blocks(blocks: Iterable[OcrBlock]) -> list[OcrBlock]:
