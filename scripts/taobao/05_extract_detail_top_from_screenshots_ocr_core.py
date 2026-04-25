@@ -502,7 +502,7 @@ def _delivery_texts(blocks: Iterable[OcrBlock]) -> list[str]:
 def _title_text(blocks: list[OcrBlock], price_text: str) -> str:
     filtered_blocks: list[OcrBlock] = []
     for block in _ordered_blocks(blocks):
-        text = block.text
+        text = clean_text(block.text)
         if text in SHOP_PLATFORM_BADGES or text == price_text:
             continue
         if any(marker in text for marker in TITLE_NEGATIVE_MARKERS):
@@ -511,15 +511,40 @@ def _title_text(blocks: list[OcrBlock], price_text: str) -> str:
             continue
         if PRICE_RE.search(text) or SALES_RE.search(text):
             continue
+        prefix_match = SHOP_NAME_PREFIX_RE.match(text)
+        if prefix_match:
+            suffix = clean_text(text[prefix_match.end() :])
+            if suffix:
+                text = suffix
         if SKU_OPTION_RE.search(text) or SKU_COUNT_RE.search(text) or SHOP_FANS_RE.search(text):
             continue
         if any(
             marker in text
-            for marker in (*SUBSIDY_MARKERS, *SERVICE_MARKERS, *DELIVERY_ACTION_MARKERS, *SHOP_MARKERS, *SHOP_SCORE_MARKERS)
+            for marker in (*SUBSIDY_MARKERS, *SERVICE_MARKERS, *SHOP_SCORE_MARKERS)
         ):
             continue
-        if len(text) >= 8:
-            filtered_blocks.append(block)
+        if len(text) >= 6:
+            filtered_blocks.append(
+                OcrBlock(
+                    source_session_id=block.source_session_id,
+                    sample_group=block.sample_group,
+                    page_type=block.page_type,
+                    capture_index=block.capture_index,
+                    block_index=block.block_index,
+                    text=text,
+                    confidence=block.confidence,
+                    left=block.left,
+                    top=block.top,
+                    right=block.right,
+                    bottom=block.bottom,
+                    screenshot_path=block.screenshot_path,
+                    source_detail_image=block.source_detail_image,
+                    band_id=block.band_id,
+                    band_name=block.band_name,
+                    band_top=block.band_top,
+                    band_bottom=block.band_bottom,
+                )
+            )
     if not filtered_blocks:
         return ""
 
@@ -714,6 +739,7 @@ def extract_detail_top_record(
     ocr_path: str,
 ) -> dict[str, str]:
     top_blocks = _top_blocks(blocks)
+    hero_blocks = top_blocks
     title_price_blocks = blocks_for_band(top_blocks, "title_price", source_detail_image=record.relative_path)
     service_blocks = blocks_for_band(top_blocks, "service", source_detail_image=record.relative_path)
     sku_blocks = blocks_for_band(top_blocks, "sku", source_detail_image=record.relative_path)
@@ -721,13 +747,10 @@ def extract_detail_top_record(
     shop_candidate_blocks = _ordered_blocks([*sku_blocks, *shop_blocks])
     shop_region_blocks = _shop_region_blocks(shop_candidate_blocks)
 
-    title_candidate = _title_text(title_price_blocks, "")
-    sku_title_candidate = _title_text(sku_blocks, "")
+    title_candidate = _title_text(hero_blocks, "")
     price_text = _first_nonempty(
-        _first_matching_text(title_price_blocks, PRICE_RE),
-        _fragmented_price_text(title_price_blocks),
-        _first_matching_text(sku_blocks, PRICE_RE),
-        _fragmented_price_text(sku_blocks),
+        _first_matching_text(hero_blocks, PRICE_RE),
+        _fragmented_price_text(hero_blocks),
     )
     row = {
         "brand_slug": record.brand_slug,
@@ -738,17 +761,17 @@ def extract_detail_top_record(
         "screenshot_file": record.file_name,
         "screenshot_path": record.relative_path,
         "ocr_path": ocr_path,
-        "raw_title": _first_nonempty(title_candidate, sku_title_candidate),
-        "raw_shop_platform_badge": _first_nonempty(_shop_platform_badge(title_price_blocks), _shop_platform_badge(sku_blocks)),
+        "raw_title": title_candidate,
+        "raw_shop_platform_badge": _first_nonempty(_shop_platform_badge(hero_blocks), _shop_platform_badge(shop_region_blocks)),
         "raw_price_text": price_text,
         "raw_subsidy_text": _join_unique_texts(
             text
             for text in (
-                _texts_containing(title_price_blocks, SUBSIDY_MARKERS) + _texts_containing(sku_blocks, SUBSIDY_MARKERS)
+                _texts_containing(hero_blocks, SUBSIDY_MARKERS)
             )
             if text != price_text
         ),
-        "raw_sales_text": _first_nonempty(_first_matching_text(title_price_blocks, SALES_RE), _first_matching_text(sku_blocks, SALES_RE)),
+        "raw_sales_text": _first_matching_text(hero_blocks, SALES_RE),
         "raw_delivery_text": _join_unique_texts(_delivery_texts(service_blocks) + _delivery_texts(shop_blocks)),
         "raw_sku_options_text": _join_unique_texts(_sku_option_texts(sku_blocks) + _sku_option_texts(shop_blocks)),
         "raw_sku_option_count_text": _first_nonempty(_sku_count_text(sku_blocks), _sku_count_text(shop_blocks)),

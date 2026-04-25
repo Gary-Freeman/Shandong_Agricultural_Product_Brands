@@ -396,6 +396,64 @@ def test_extract_detail_top_record_normalizes_merged_shop_fans_and_invalid_score
     assert row["raw_shop_score_text"] == "宝贝质量4.1低 | 物流速度4.8高"
 
 
+def test_extract_detail_top_record_reads_title_and_price_from_pre_review_hero_blocks():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "03", "detail", "01", 1, "视频", 0.98, 958, 1594, 1040, 1630, "screenshots/03_detail_01.jpg", band_id=3, band_name="sku", band_top=1260, band_bottom=1760),
+        block("20260423_taobao_search_filtered_recapture", "03", "detail", "01", 2, "图集套装", 0.98, 1066, 1595, 1180, 1630, "screenshots/03_detail_01.jpg", band_id=3, band_name="sku", band_top=1260, band_bottom=1760),
+        block("20260423_taobao_search_filtered_recapture", "03", "detail", "01", 3, "山东章丘大葱新鲜脆甜", 0.98, 164, 1680, 520, 1720, "screenshots/03_detail_01.jpg", band_id=3, band_name="sku", band_top=1260, band_bottom=1760),
+        block("20260423_taobao_search_filtered_recapture", "03", "detail", "01", 4, "礼盒装特产蔬菜", 0.98, 164, 1735, 420, 1770, "screenshots/03_detail_01.jpg", band_id=3, band_name="sku", band_top=1260, band_bottom=1760),
+        block("20260423_taobao_search_filtered_recapture", "03", "detail", "01", 5, "券后￥15.8起补贴优惠共减￥15", 0.98, 44, 1836, 520, 1870, "screenshots/03_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "03", "detail", "01", 6, "已售700+", 0.98, 1017, 1864, 1160, 1898, "screenshots/03_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "03", "detail", "01", 7, "评价·300+", 0.98, 53, 2010, 220, 2040, "screenshots/03_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="03",
+        page_type="detail",
+        capture_index="01",
+        file_name="03_detail_01.jpg",
+        relative_path="screenshots/03_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/03/ocr.txt")
+
+    assert row["raw_title"] == "山东章丘大葱新鲜脆甜礼盒装特产蔬菜"
+    assert row["raw_price_text"] == "券后￥15.8"
+    assert row["raw_sales_text"] == "已售700+"
+
+
+def test_extract_detail_top_record_strips_embedded_store_prefix_from_title():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "39", "detail", "01", 1, "正宗山东章丘铁杆大葱旗舰店礼盒装新鲜水", 0.98, 161, 1514, 760, 1554, "screenshots/39_detail_01.jpg", band_id=3, band_name="sku", band_top=1260, band_bottom=1760),
+        block("20260423_taobao_search_filtered_recapture", "39", "detail", "01", 2, "果甜葱产地直销顺丰包邮", 0.98, 60, 1592, 420, 1632, "screenshots/39_detail_01.jpg", band_id=3, band_name="sku", band_top=1260, band_bottom=1760),
+        block("20260423_taobao_search_filtered_recapture", "39", "detail", "01", 3, "￥43.22", 0.98, 60, 1329, 220, 1364, "screenshots/39_detail_01.jpg", band_id=3, band_name="sku", band_top=1260, band_bottom=1760),
+        block("20260423_taobao_search_filtered_recapture", "39", "detail", "01", 4, "已售400+", 0.98, 1021, 1332, 1140, 1365, "screenshots/39_detail_01.jpg", band_id=3, band_name="sku", band_top=1260, band_bottom=1760),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="39",
+        page_type="detail",
+        capture_index="01",
+        file_name="39_detail_01.jpg",
+        relative_path="screenshots/39_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/39/ocr.txt")
+
+    assert row["raw_title"] == "礼盒装新鲜水果甜葱产地直销顺丰包邮"
+    assert row["raw_price_text"] == "￥43.22"
+
+
 def test_build_detail_bands_keeps_top_2400_and_emits_four_named_bands():
     core = load_core_module()
     bands = core.build_detail_bands(image_width=750, image_height=4000, top_height=core.TOP_HEIGHT)
