@@ -1,0 +1,18 @@
+{
+  "source_session_id": "20260423_taobao_search_filtered_recapture",
+  "source_session_root": "data/brands/zhangqiu_dacong/pipelines/taobao/manual_screenshots/01_raw/sessions/20260423_taobao_search_filtered_recapture",
+  "detail_csv_path": "data/brands/zhangqiu_dacong/pipelines/taobao/manual_screenshots/02_ocr/detail_top/20260423_taobao_search_filtered_recapture/taobao_detail_top_raw_ocr.csv",
+  "brand_slug": "zhangqiu_dacong",
+  "brand_name": "章丘大葱",
+  "platform": "taobao",
+  "stage_name": "manual_screenshot_comment_ocr",
+  "ocr_engine": "rapidocr_onnxruntime",
+  "min_confidence": 0.5,
+  "comment_image_count": 40,
+  "ocr_block_count": 4333,
+  "comment_row_count": 308,
+  "exclusion_row_count": 731,
+  "parser_version": "taobao_comment_ocr_v1",
+  "created_at": "2026-04-24T19:59:35+08:00",
+  "notes": "Each output row represents one visible valid comment candidate from a manual screenshot. Detail title and shop name are backfilled from detail-top OCR output by source_session_id + sample_group."
+}

@@ -1,0 +1,18 @@
+{
+  "source_session_id": "20260425_laiwu_heizhu_manual",
+  "source_session_root": "/Users/gary_freeman/Documents/Projects/Shandong_Agricultural_Product_Brands/data/brands/laiwu_heizhu/pipelines/taobao/manual_screenshots/01_raw/sessions/20260425_laiwu_heizhu_manual",
+  "detail_csv_path": "/Users/gary_freeman/Documents/Projects/Shandong_Agricultural_Product_Brands/data/brands/laiwu_heizhu/pipelines/taobao/manual_screenshots/02_ocr/detail_top/20260425_laiwu_heizhu_manual/taobao_detail_top_raw_ocr.csv",
+  "brand_slug": "laiwu_heizhu",
+  "brand_name": "莱芜黑猪",
+  "platform": "taobao",
+  "stage_name": "manual_screenshot_comment_ocr",
+  "ocr_engine": "rapidocr_onnxruntime",
+  "min_confidence": 0.5,
+  "comment_image_count": 70,
+  "ocr_block_count": 3056,
+  "comment_row_count": 166,
+  "exclusion_row_count": 332,
+  "parser_version": "taobao_comment_ocr_v1",
+  "created_at": "2026-04-25T19:11:00+08:00",
+  "notes": "Each output row represents one visible valid comment candidate from a manual screenshot. Detail title and shop name are backfilled from detail-top OCR output by source_session_id + sample_group."
+}

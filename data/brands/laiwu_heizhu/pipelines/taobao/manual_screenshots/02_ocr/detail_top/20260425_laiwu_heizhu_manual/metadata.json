@@ -1,0 +1,23 @@
+{
+  "source_session_id": "20260425_laiwu_heizhu_manual",
+  "source_session_root": "/Users/gary_freeman/Documents/Projects/Shandong_Agricultural_Product_Brands/data/brands/laiwu_heizhu/pipelines/taobao/manual_screenshots/01_raw/sessions/20260425_laiwu_heizhu_manual",
+  "brand_slug": "laiwu_heizhu",
+  "brand_name": "莱芜黑猪",
+  "platform": "taobao",
+  "stage_name": "manual_screenshot_detail_top_ocr",
+  "ocr_engine": "rapidocr_onnxruntime",
+  "min_confidence": 0.5,
+  "top_height": 2400,
+  "band_names": [
+    "title_price",
+    "service",
+    "sku",
+    "shop"
+  ],
+  "detail_image_count": 24,
+  "ocr_block_count": 1583,
+  "detail_row_count": 11,
+  "parser_version": "taobao_detail_top_ocr_v1",
+  "created_at": "2026-04-25T20:42:50+08:00",
+  "notes": "Full detail screenshots are OCRed for audit, but field extraction only uses top product information before review/detail content."
+}
