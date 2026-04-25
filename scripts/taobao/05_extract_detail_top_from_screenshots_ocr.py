@@ -8,6 +8,8 @@ from pathlib import Path
 import sys
 from zoneinfo import ZoneInfo
 
+from PIL import Image
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -58,6 +60,44 @@ def read_json(path: Path) -> dict[str, object]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def crop_detail_bands(*, image_path: Path, output_dir: Path, record: core.ScreenshotManifestRecord) -> list[core.DetailBandArtifact]:
+    with Image.open(image_path) as image:
+        image = image.convert("RGB")
+        top_height = min(core.TOP_HEIGHT, image.height)
+        top_image = image.crop((0, 0, image.width, top_height))
+        initial_bands = core.build_detail_bands(image_width=top_image.width, image_height=top_image.height, top_height=core.TOP_HEIGHT)
+        refined_bands = core.refine_detail_bands(
+            initial_bands,
+            core.nominal_row_density_lookup(top_image.height, [band.band_bottom for band in initial_bands[:-1]]),
+        )
+
+        artifacts: list[core.DetailBandArtifact] = []
+        for band in refined_bands:
+            if band.band_bottom <= band.band_top:
+                continue
+            crop_rel_path = core.build_band_crop_path(
+                sample_group=record.sample_group,
+                file_name=record.file_name,
+                band_name=band.band_name,
+            )
+            ocr_rel_path = core.build_band_ocr_path(
+                sample_group=record.sample_group,
+                file_name=record.file_name,
+                band_name=band.band_name,
+            )
+            crop_path = output_dir / crop_rel_path
+            crop_path.parent.mkdir(parents=True, exist_ok=True)
+            top_image.crop((0, band.band_top, top_image.width, band.band_bottom)).save(crop_path, format="JPEG")
+            artifacts.append(
+                core.DetailBandArtifact(
+                    band=band,
+                    crop_path=crop_path,
+                    ocr_path=output_dir / ocr_rel_path,
+                )
+            )
+        return artifacts
+
+
 def run_extraction(args: argparse.Namespace):
     session_root = Path(args.session_root)
     output_dir = Path(args.output_dir) if args.output_dir is not None else default_output_dir(session_root)
@@ -73,27 +113,51 @@ def run_extraction(args: argparse.Namespace):
     engine = create_ocr_engine()
     all_blocks: list[object] = []
     detail_rows: list[dict[str, str]] = []
+    band_artifacts: list[core.DetailBandArtifact] = []
     for record in records:
         image_path = session_root / record.relative_path
-        ocr_result = run_ocr_image(engine, image_path)
-        blocks = core.ocr_result_to_blocks(
-            source_session_id=source_session_id,
-            sample_group=record.sample_group,
-            page_type=record.page_type,
-            capture_index=record.capture_index,
-            screenshot_path=record.relative_path,
-            ocr_result=ocr_result,
-            min_confidence=float(args.min_confidence),
-        )
+        per_image_blocks: list[core.OcrBlock] = []
+        image_band_artifacts = crop_detail_bands(image_path=image_path, output_dir=output_dir, record=record)
+        for artifact in image_band_artifacts:
+            ocr_result = run_ocr_image(engine, artifact.crop_path)
+            band_blocks = core.ocr_result_to_blocks(
+                source_session_id=source_session_id,
+                sample_group=record.sample_group,
+                page_type=record.page_type,
+                capture_index=record.capture_index,
+                screenshot_path=core.build_band_crop_path(
+                    sample_group=record.sample_group,
+                    file_name=record.file_name,
+                    band_name=artifact.band.band_name,
+                ),
+                ocr_result=ocr_result,
+                min_confidence=float(args.min_confidence),
+                y_offset=artifact.band.band_top,
+                source_detail_image=record.relative_path,
+                band=artifact.band,
+            )
+            artifact_text = "\n".join(block.text for block in sorted(band_blocks, key=lambda item: (item.top, item.left, item.block_index)))
+            if artifact_text:
+                artifact_text += "\n"
+            band_artifacts.append(
+                core.DetailBandArtifact(
+                    band=artifact.band,
+                    crop_path=artifact.crop_path,
+                    ocr_path=artifact.ocr_path,
+                    ocr_text=artifact_text,
+                )
+            )
+            per_image_blocks.extend(band_blocks)
         ocr_path = f"screens/{record.sample_group}/ocr.txt"
-        detail_rows.append(core.extract_detail_top_record(record, blocks, ocr_path=ocr_path))
-        all_blocks.extend(blocks)
-        print(f"detail {record.sample_group}: ocr_blocks={len(blocks)}")
+        detail_rows.append(core.extract_detail_top_record(record, per_image_blocks, ocr_path=ocr_path))
+        all_blocks.extend(per_image_blocks)
+        print(f"detail {record.sample_group}: bands={len(image_band_artifacts)} ocr_blocks={len(per_image_blocks)}")
 
     return core.write_ocr_outputs(
         output_dir=output_dir,
         ocr_blocks=all_blocks,
         detail_rows=detail_rows,
+        band_artifacts=band_artifacts,
         metadata={
             "source_session_id": source_session_id,
             "source_session_root": str(session_root),
@@ -103,6 +167,8 @@ def run_extraction(args: argparse.Namespace):
             "stage_name": "manual_screenshot_detail_top_ocr",
             "ocr_engine": "rapidocr_onnxruntime",
             "min_confidence": float(args.min_confidence),
+            "top_height": core.TOP_HEIGHT,
+            "band_names": [name for name, _, _ in core.BAND_LAYOUT],
             "detail_image_count": len(records),
             "ocr_block_count": len(all_blocks),
             "detail_row_count": len(detail_rows),

@@ -134,6 +134,14 @@ class DetailBand:
     band_bottom: int
 
 
+@dataclass(frozen=True, slots=True)
+class DetailBandArtifact:
+    band: DetailBand
+    crop_path: Path
+    ocr_path: Path
+    ocr_text: str = ""
+
+
 def clean_text(value: str) -> str:
     return re.sub(r"\s+", " ", str(value)).strip()
 
@@ -163,6 +171,9 @@ def ocr_result_to_blocks(
     screenshot_path: str,
     ocr_result: Iterable[object] | None,
     min_confidence: float = 0.0,
+    y_offset: int = 0,
+    source_detail_image: str | None = None,
+    band: DetailBand | None = None,
 ) -> list[OcrBlock]:
     blocks: list[OcrBlock] = []
     for item in ocr_result or []:
@@ -179,10 +190,10 @@ def ocr_result_to_blocks(
         if not clean:
             continue
         left = round(min(xs))
-        top = round(min(ys))
+        top = round(min(ys)) + int(y_offset)
         right = round(max(xs))
-        bottom = round(max(ys))
-        band = _nominal_band_for_block(top, bottom)
+        bottom = round(max(ys)) + int(y_offset)
+        resolved_band = band if band is not None else _nominal_band_for_block(top, bottom)
         blocks.append(
             OcrBlock(
                 source_session_id=source_session_id,
@@ -197,11 +208,11 @@ def ocr_result_to_blocks(
                 right=right,
                 bottom=bottom,
                 screenshot_path=screenshot_path,
-                source_detail_image=screenshot_path,
-                band_id=band.band_index if band is not None else 0,
-                band_name=band.band_name if band is not None else "",
-                band_top=band.band_top if band is not None else 0,
-                band_bottom=band.band_bottom if band is not None else 0,
+                source_detail_image=source_detail_image or screenshot_path,
+                band_id=resolved_band.band_index if resolved_band is not None else 0,
+                band_name=resolved_band.band_name if resolved_band is not None else "",
+                band_top=resolved_band.band_top if resolved_band is not None else 0,
+                band_bottom=resolved_band.band_bottom if resolved_band is not None else 0,
             )
         )
     return blocks
@@ -324,6 +335,27 @@ def refine_detail_bands(
         )
         for index, band in enumerate(bands)
     ]
+
+
+def band_file_stem(file_name: str, band_name: str) -> str:
+    return f"{Path(file_name).stem}_{band_name}"
+
+
+def build_band_ocr_path(*, sample_group: str, file_name: str, band_name: str) -> str:
+    return f"screens/{sample_group}/{band_file_stem(file_name, band_name)}.ocr.txt"
+
+
+def build_band_crop_path(*, sample_group: str, file_name: str, band_name: str) -> str:
+    return f"bands/{sample_group}/{band_file_stem(file_name, band_name)}.jpg"
+
+
+def nominal_row_density_lookup(image_height: int, nominal_edges: Iterable[int]) -> dict[int, int]:
+    lookup = {row: 1 for row in range(max(0, int(image_height)))}
+    for edge in nominal_edges:
+        edge_value = int(edge)
+        if 0 <= edge_value < image_height:
+            lookup[edge_value] = 0
+    return lookup
 
 
 def _top_blocks(blocks: Iterable[OcrBlock]) -> list[OcrBlock]:
@@ -562,12 +594,19 @@ def _write_per_screen_ocr_text(output_dir: Path, blocks: Iterable[OcrBlock]) -> 
         text_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
+def _write_band_ocr_texts(output_dir: Path, band_artifacts: Iterable[DetailBandArtifact]) -> None:
+    for artifact in band_artifacts:
+        artifact.ocr_path.parent.mkdir(parents=True, exist_ok=True)
+        artifact.ocr_path.write_text(artifact.ocr_text, encoding="utf-8")
+
+
 def write_ocr_outputs(
     *,
     output_dir: Path,
     ocr_blocks: Iterable[OcrBlock],
     detail_rows: Iterable[dict[str, str]],
     metadata: dict[str, object],
+    band_artifacts: Iterable[DetailBandArtifact] | None = None,
 ) -> OcrOutputPaths:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -591,6 +630,9 @@ def write_ocr_outputs(
         for row in rows:
             writer.writerow({column: row.get(column, "") for column in DETAIL_TOP_COLUMNS})
 
+    artifacts = list(band_artifacts or [])
+    if artifacts:
+        _write_band_ocr_texts(output_dir, artifacts)
     _write_per_screen_ocr_text(output_dir, blocks)
     metadata_json.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return OcrOutputPaths(blocks_csv=blocks_csv, detail_csv=detail_csv, metadata_json=metadata_json)
