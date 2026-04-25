@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
 import re
-from typing import Iterable
+from typing import Iterable, Mapping
 
 
 PARSER_VERSION = "taobao_detail_top_ocr_v1"
@@ -230,6 +230,63 @@ def build_detail_bands(
             band_bottom=min(bottom, clipped_bottom),
         )
         for index, (name, top, bottom) in enumerate(BAND_LAYOUT, start=1)
+    ]
+
+
+def adjust_band_edge(
+    *,
+    nominal_edge: int,
+    min_edge: int,
+    max_edge: int,
+    row_density_lookup: Mapping[int, int],
+) -> int:
+    candidates = [
+        (row, density)
+        for row, density in row_density_lookup.items()
+        if min_edge <= int(row) <= max_edge
+    ]
+    if not candidates:
+        return nominal_edge
+    best_row, _ = min(candidates, key=lambda item: (item[1], abs(item[0] - nominal_edge), item[0]))
+    return int(best_row)
+
+
+def refine_detail_bands(
+    initial_bands: Iterable[DetailBand],
+    row_density_lookup: Mapping[int, int],
+    tolerance: int = 80,
+) -> list[DetailBand]:
+    bands = list(initial_bands)
+    if not bands:
+        return []
+
+    refined_edges: list[int] = [bands[0].band_top]
+    for index, band in enumerate(bands[:-1]):
+        min_edge = max(band.band_top, band.band_bottom - tolerance)
+        max_edge = min(bands[index + 1].band_bottom, band.band_bottom + tolerance)
+        refined_edges.append(
+            adjust_band_edge(
+                nominal_edge=band.band_bottom,
+                min_edge=min_edge,
+                max_edge=max_edge,
+                row_density_lookup=row_density_lookup,
+            )
+        )
+    refined_edges.append(bands[-1].band_bottom)
+
+    # Keep shared edges monotonic so adjacent bands stay continuous.
+    monotonic_edges: list[int] = [refined_edges[0]]
+    for edge in refined_edges[1:]:
+        monotonic_edges.append(max(monotonic_edges[-1], edge))
+
+    return [
+        DetailBand(
+            band_name=band.band_name,
+            band_index=band.band_index,
+            band_top=monotonic_edges[index],
+            band_bottom=monotonic_edges[index + 1],
+        )
+        for index, band in enumerate(bands)
     ]
 
 

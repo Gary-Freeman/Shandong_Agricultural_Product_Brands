@@ -179,6 +179,48 @@ def test_build_detail_bands_clips_bottoms_to_small_image_height():
     assert bands[-1].band_bottom == 1500
 
 
+def test_adjust_band_edge_prefers_low_density_rows_within_bounds():
+    core = load_core_module()
+    row_density_lookup = {
+        940: 1,
+        960: 10,
+        989: 1,
+        995: 4,
+        1010: 0,
+    }
+
+    adjusted = core.adjust_band_edge(
+        nominal_edge=980,
+        min_edge=960,
+        max_edge=1000,
+        row_density_lookup=row_density_lookup,
+    )
+
+    assert adjusted == 989
+
+
+def test_refine_detail_bands_adjusts_shared_edges_toward_density_valleys():
+    core = load_core_module()
+    initial_bands = core.build_detail_bands(image_width=750, image_height=4000, top_height=core.TOP_HEIGHT)
+    row_density_lookup = {
+        940: 9,
+        980: 12,
+        1000: 2,
+        1210: 7,
+        1260: 10,
+        1295: 1,
+        1710: 6,
+        1760: 9,
+        1732: 2,
+    }
+
+    refined = core.refine_detail_bands(initial_bands, row_density_lookup, tolerance=80)
+
+    assert [band.band_name for band in refined] == ["title_price", "service", "sku", "shop"]
+    assert [band.band_top for band in refined] == [0, 1000, 1295, 1732]
+    assert [band.band_bottom for band in refined] == [1000, 1295, 1732, 2400]
+
+
 def test_write_outputs_creates_blocks_detail_rows_ocr_text_and_metadata(tmp_path: Path):
     core = load_core_module()
     block = core.OcrBlock
