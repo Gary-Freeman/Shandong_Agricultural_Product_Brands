@@ -12,6 +12,7 @@ PARSER_VERSION = "taobao_detail_top_ocr_v1"
 PLATFORM = "taobao"
 DETAIL_PAGE_TYPE = "detail"
 TOP_HEIGHT = 2400
+SHOP_PROBE_BOTTOM = 5200
 BAND_LAYOUT = (
     ("title_price", 0, 980),
     ("service", 980, 1260),
@@ -251,10 +252,34 @@ SERVICE_MARKERS = ("7天无理由", "假一赔", "退货", "极速退款", "坏�
 DELIVERY_MARKERS = ("山东", "济南", "快递", "免运费", "发货", "产地")
 DELIVERY_ACTION_MARKERS = ("快递", "免运费", "发货", "产地")
 SHOP_MARKERS = ("旗舰店", "专营店", "店", "进店")
-SHOP_SCORE_MARKERS = ("宝贝质量", "物流速度", "服务保障", "服务态度")
-SHOP_FANS_RE = re.compile(r"[\d.]+万?粉丝")
+SHOP_SCORE_MARKERS = ("宝贝质量", "物流速度", "服务保障", "服务态度", "店铺评分")
+SHOP_FANS_RE = re.compile(r"\d+(?:\.\d+)?万?粉丝")
 SKU_COUNT_RE = re.compile(r"共\s*\d+\s*款")
 SKU_OPTION_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:斤|kg|KG|克|g|G)")
+PRICE_FRAGMENT_RE = re.compile(r"^(?:券后￥|券后¥|到手价￥|到手价¥|￥|¥|\d+|\.\d+)$")
+SHOP_NAME_RE = re.compile(r".+(?:旗舰店|专营店|企业店|小店|商行|店)$")
+SHOP_NAME_PREFIX_RE = re.compile(r"^(.+?(?:旗舰店|专营店|企业店|小店|商行))")
+TITLE_NEGATIVE_MARKERS = (
+    "评价",
+    "视频",
+    "图集",
+    "宝贝讲解",
+    "回头客",
+    "平台礼金",
+    "官方立减",
+    "新客",
+    "结束",
+    "套装",
+    "直播",
+    "可再享",
+    "评价：",
+    "评价:",
+    "讲解",
+)
+TITLE_POSITIVE_MARKERS = ("章丘", "大葱", "铁杆", "甜葱", "蔬菜", "葱头", "新鲜", "正宗", "特产")
+SHOP_METRIC_MARKERS = ("回头客", "评分", "同行", "老店", "粉丝", "进店", "体验分")
+TITLE_NOISE_RE = re.compile(r"(?:凑单|可再享|满\d+减\d+|满\d+件|淘金币|已报|直降)")
+SHOP_REGION_MARKERS = ("进店", "全部宝贝", "宝贝质量", "物流速度", "服务保障", "粉丝", "关注")
 
 
 def _ordered_blocks(blocks: Iterable[OcrBlock]) -> list[OcrBlock]:
@@ -412,6 +437,14 @@ def _join_unique_texts(texts: Iterable[str]) -> str:
     return " | ".join(parts)
 
 
+def _first_nonempty(*values: str) -> str:
+    for value in values:
+        clean = clean_text(value)
+        if clean:
+            return clean
+    return ""
+
+
 def _first_matching_text(blocks: Iterable[OcrBlock], pattern: re.Pattern[str]) -> str:
     for block in _ordered_blocks(blocks):
         match = pattern.search(block.text)
@@ -467,12 +500,14 @@ def _delivery_texts(blocks: Iterable[OcrBlock]) -> list[str]:
 
 
 def _title_text(blocks: list[OcrBlock], price_text: str) -> str:
-    candidates: list[str] = []
+    filtered_blocks: list[OcrBlock] = []
     for block in _ordered_blocks(blocks):
         text = block.text
-        if text in SHOP_PLATFORM_BADGES:
+        if text in SHOP_PLATFORM_BADGES or text == price_text:
             continue
-        if text == price_text:
+        if any(marker in text for marker in TITLE_NEGATIVE_MARKERS):
+            continue
+        if TITLE_NOISE_RE.search(text):
             continue
         if PRICE_RE.search(text) or SALES_RE.search(text):
             continue
@@ -483,31 +518,182 @@ def _title_text(blocks: list[OcrBlock], price_text: str) -> str:
             for marker in (*SUBSIDY_MARKERS, *SERVICE_MARKERS, *DELIVERY_ACTION_MARKERS, *SHOP_MARKERS, *SHOP_SCORE_MARKERS)
         ):
             continue
-        if len(text) >= 12:
-            candidates.append(text)
-    if not candidates:
+        if len(text) >= 8:
+            filtered_blocks.append(block)
+    if not filtered_blocks:
         return ""
-    return max(candidates, key=len)
+
+    phrases: list[str] = []
+    current_phrase = filtered_blocks[0].text
+    current_block = filtered_blocks[0]
+    for block in filtered_blocks[1:]:
+        same_phrase = block.top - current_block.bottom <= 80 and abs(block.left - current_block.left) <= 120
+        if same_phrase:
+            current_phrase += block.text
+        else:
+            phrases.append(current_phrase)
+            current_phrase = block.text
+        current_block = block
+    phrases.append(current_phrase)
+
+    def score(phrase: str) -> tuple[int, int]:
+        positive_hits = sum(marker in phrase for marker in TITLE_POSITIVE_MARKERS)
+        return (positive_hits, len(phrase))
+    best_phrase = max(phrases, key=score)
+    if sum(marker in best_phrase for marker in TITLE_POSITIVE_MARKERS) == 0:
+        return ""
+    return best_phrase
+
+
+def _fragmented_price_text(blocks: list[OcrBlock]) -> str:
+    ordered = _ordered_blocks(blocks)
+    anchors = [block for block in ordered if "￥" in block.text or "¥" in block.text]
+    for anchor in anchors:
+        integer_part = ""
+        decimal_part = ""
+        for candidate in ordered:
+            if abs(candidate.top - anchor.top) > 120:
+                continue
+            text = clean_text(candidate.text)
+            if not PRICE_FRAGMENT_RE.match(text):
+                continue
+            if text.isdigit():
+                integer_part = text
+            elif text.startswith(".") and text[1:].isdigit():
+                decimal_part = text
+        anchor_text = clean_text(anchor.text)
+        if anchor_text and integer_part:
+            price = f"{anchor_text}{integer_part}{decimal_part}"
+            if PRICE_RE.search(price):
+                return price
+    return ""
 
 
 def _shop_text(blocks: list[OcrBlock]) -> str:
-    shop_candidates = [
-        block.text
-        for block in _ordered_blocks(blocks)
-        if any(marker in block.text for marker in SHOP_MARKERS) and len(block.text) >= 4
+    shop_candidates = [block.text for block in _ordered_blocks(blocks) if len(block.text) >= 4]
+    strong_candidates = [
+        text for text in shop_candidates if SHOP_NAME_RE.match(text) and not any(marker in text for marker in SHOP_METRIC_MARKERS)
     ]
+    if strong_candidates:
+        return strong_candidates[0]
+    embedded_candidates: list[str] = []
     for text in shop_candidates:
-        if "进店" not in text and "店铺" not in text:
-            return text
-    return shop_candidates[0] if shop_candidates else ""
+        if any(marker in text for marker in SHOP_METRIC_MARKERS):
+            continue
+        match = SHOP_NAME_PREFIX_RE.match(text)
+        if match:
+            embedded_candidates.append(match.group(1))
+    if embedded_candidates:
+        return embedded_candidates[0]
+    return ""
+
+
+def _shop_region_blocks(blocks: list[OcrBlock]) -> list[OcrBlock]:
+    ordered = _ordered_blocks(blocks)
+    if not ordered:
+        return []
+    anchors = [
+        block
+        for block in ordered
+        if any(marker in block.text for marker in SHOP_REGION_MARKERS)
+        or SHOP_FANS_RE.search(block.text)
+        or SHOP_NAME_RE.match(block.text)
+        or SHOP_NAME_PREFIX_RE.match(block.text)
+    ]
+    if not anchors:
+        return ordered
+    lower_shop_anchors = [block for block in anchors if block.band_name == "shop"]
+    if lower_shop_anchors:
+        anchors = lower_shop_anchors
+
+    clusters: list[list[OcrBlock]] = []
+    current_cluster: list[OcrBlock] = []
+    for block in anchors:
+        if not current_cluster:
+            current_cluster = [block]
+            continue
+        if block.top - current_cluster[-1].bottom <= 260:
+            current_cluster.append(block)
+            continue
+        clusters.append(current_cluster)
+        current_cluster = [block]
+    if current_cluster:
+        clusters.append(current_cluster)
+
+    def cluster_score(cluster: list[OcrBlock]) -> tuple[int, int, int]:
+        texts = [block.text for block in cluster]
+        score = 0
+        if any(SHOP_NAME_RE.match(text) or SHOP_NAME_PREFIX_RE.match(text) for text in texts):
+            score += 5
+        if any(any(marker in text for marker in ("进店", "全部宝贝")) for text in texts):
+            score += 4
+        if any(any(marker in text for marker in SHOP_SCORE_MARKERS) for text in texts):
+            score += 3
+        if any("粉丝" in text for text in texts):
+            score += 2
+        return (score, max(block.bottom for block in cluster), len(cluster))
+
+    best_cluster = max(clusters, key=cluster_score)
+    start = max(0, min(block.top for block in best_cluster) - 160)
+    end = max(block.bottom for block in best_cluster) + 220
+    return [block for block in ordered if start <= block.top <= end]
 
 
 def _shop_fans_text(blocks: Iterable[OcrBlock]) -> str:
-    return _first_matching_text(blocks, SHOP_FANS_RE)
+    def normalize_fans_value(raw_value: str, *, has_wan: bool) -> str:
+        value = clean_text(raw_value)
+        if not value:
+            return ""
+        if has_wan:
+            return f"{value}万粉丝"
+        if "." in value:
+            integer_part, fractional_part = value.split(".", 1)
+            if len(fractional_part) >= 3:
+                return f"{fractional_part[-4:]}粉丝"
+            if integer_part.isdigit() and fractional_part.isdigit():
+                return f"{integer_part}{fractional_part}粉丝"
+        return f"{value}粉丝"
+
+    for block in _ordered_blocks(blocks):
+        text = clean_text(block.text)
+        if "粉丝" not in text:
+            continue
+        candidates = [
+            re.sub(r"^.*?[★☆]{2,}\d\.\d", "", text),
+            re.sub(r"^.*?[★☆]{2,}\d+(?:\.\d+)?", "", text),
+            text,
+        ]
+        for candidate in candidates:
+            match = re.search(r"(\d+(?:\.\d+)?万?)粉丝", candidate)
+            if match:
+                raw_value = match.group(1)
+                if raw_value.endswith("万"):
+                    return normalize_fans_value(raw_value[:-1], has_wan=True)
+                return normalize_fans_value(raw_value, has_wan=False)
+    return ""
 
 
 def _shop_score_text(blocks: Iterable[OcrBlock]) -> str:
-    return _join_unique_texts(_texts_containing(blocks, SHOP_SCORE_MARKERS))
+    ordered = _ordered_blocks(blocks)
+    parts: list[str] = []
+    patterns = {
+        "宝贝质量": re.compile(r"^宝贝质量\d(?:\.\d)?(?:高|中|低)?$"),
+        "物流速度": re.compile(r"^物流速度\d(?:\.\d)?(?:高|中|低)?$"),
+        "服务保障": re.compile(r"^服务保障\d(?:\.\d)?(?:高|中|低)?$"),
+        "服务态度": re.compile(r"^服务态度\d(?:\.\d)?(?:高|中|低)?$"),
+        "店铺评分": re.compile(r"^店铺评分\d(?:\.\d)?(?:高|中|低)?$"),
+    }
+    for marker in ("宝贝质量", "物流速度", "服务保障", "服务态度", "店铺评分"):
+        for block in ordered:
+            if marker in block.text:
+                text = clean_text(block.text)
+                normalized = re.sub(r"\s+", "", text)
+                if patterns[marker].fullmatch(normalized):
+                    parts.append(text)
+                elif marker == "店铺评分":
+                    parts.append(text)
+                break
+    return _join_unique_texts(parts)
 
 
 def _notes_for_row(row: dict[str, str]) -> str:
@@ -531,9 +717,18 @@ def extract_detail_top_record(
     title_price_blocks = blocks_for_band(top_blocks, "title_price", source_detail_image=record.relative_path)
     service_blocks = blocks_for_band(top_blocks, "service", source_detail_image=record.relative_path)
     sku_blocks = blocks_for_band(top_blocks, "sku", source_detail_image=record.relative_path)
-    shop_blocks = blocks_for_band(top_blocks, "shop", source_detail_image=record.relative_path)
+    shop_blocks = blocks_for_band(blocks, "shop", source_detail_image=record.relative_path)
+    shop_candidate_blocks = _ordered_blocks([*sku_blocks, *shop_blocks])
+    shop_region_blocks = _shop_region_blocks(shop_candidate_blocks)
 
-    price_text = _first_matching_text(title_price_blocks, PRICE_RE)
+    title_candidate = _title_text(title_price_blocks, "")
+    sku_title_candidate = _title_text(sku_blocks, "")
+    price_text = _first_nonempty(
+        _first_matching_text(title_price_blocks, PRICE_RE),
+        _fragmented_price_text(title_price_blocks),
+        _first_matching_text(sku_blocks, PRICE_RE),
+        _fragmented_price_text(sku_blocks),
+    )
     row = {
         "brand_slug": record.brand_slug,
         "brand_name": record.brand_name,
@@ -543,24 +738,28 @@ def extract_detail_top_record(
         "screenshot_file": record.file_name,
         "screenshot_path": record.relative_path,
         "ocr_path": ocr_path,
-        "raw_title": _title_text(title_price_blocks, price_text),
-        "raw_shop_platform_badge": _shop_platform_badge(title_price_blocks),
+        "raw_title": _first_nonempty(title_candidate, sku_title_candidate),
+        "raw_shop_platform_badge": _first_nonempty(_shop_platform_badge(title_price_blocks), _shop_platform_badge(sku_blocks)),
         "raw_price_text": price_text,
         "raw_subsidy_text": _join_unique_texts(
-            text for text in _texts_containing(title_price_blocks, SUBSIDY_MARKERS) if text != price_text
+            text
+            for text in (
+                _texts_containing(title_price_blocks, SUBSIDY_MARKERS) + _texts_containing(sku_blocks, SUBSIDY_MARKERS)
+            )
+            if text != price_text
         ),
-        "raw_sales_text": _first_matching_text(title_price_blocks, SALES_RE),
-        "raw_delivery_text": _join_unique_texts(_delivery_texts(service_blocks)),
-        "raw_sku_options_text": _join_unique_texts(_sku_option_texts(sku_blocks)),
-        "raw_sku_option_count_text": _sku_count_text(sku_blocks),
-        "raw_shop_name": _shop_text(shop_blocks),
-        "raw_shop_fans_text": _shop_fans_text(shop_blocks),
-        "raw_shop_score_text": _shop_score_text(shop_blocks),
-        "raw_shop_product_quality_text": _first_text_containing(shop_blocks, ("宝贝质量",)),
-        "raw_shop_logistics_speed_text": _first_text_containing(shop_blocks, ("物流速度",)),
-        "raw_shop_service_score_text": _first_text_containing(shop_blocks, ("服务保障", "服务态度")),
-        "raw_shop_service_guarantee_text": _first_text_containing(shop_blocks, ("服务保障",)),
-        "raw_service_text": _join_unique_texts(_texts_containing(service_blocks, SERVICE_MARKERS)),
+        "raw_sales_text": _first_nonempty(_first_matching_text(title_price_blocks, SALES_RE), _first_matching_text(sku_blocks, SALES_RE)),
+        "raw_delivery_text": _join_unique_texts(_delivery_texts(service_blocks) + _delivery_texts(shop_blocks)),
+        "raw_sku_options_text": _join_unique_texts(_sku_option_texts(sku_blocks) + _sku_option_texts(shop_blocks)),
+        "raw_sku_option_count_text": _first_nonempty(_sku_count_text(sku_blocks), _sku_count_text(shop_blocks)),
+        "raw_shop_name": _shop_text(shop_region_blocks),
+        "raw_shop_fans_text": _shop_fans_text(shop_region_blocks),
+        "raw_shop_score_text": _shop_score_text(shop_region_blocks),
+        "raw_shop_product_quality_text": _first_text_containing(shop_region_blocks, ("宝贝质量",)),
+        "raw_shop_logistics_speed_text": _first_text_containing(shop_region_blocks, ("物流速度",)),
+        "raw_shop_service_score_text": _first_text_containing(shop_region_blocks, ("服务保障", "服务态度")),
+        "raw_shop_service_guarantee_text": _first_text_containing(shop_region_blocks, ("服务保障",)),
+        "raw_service_text": _join_unique_texts(_texts_containing(service_blocks, SERVICE_MARKERS) + _texts_containing(shop_blocks, SERVICE_MARKERS)),
         "top_source_text": _join_unique_texts(block.text for block in top_blocks),
         "parser_version": PARSER_VERSION,
         "notes": "",

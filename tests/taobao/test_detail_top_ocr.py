@@ -225,6 +225,177 @@ def test_extract_detail_top_fields_stops_before_review_and_detail_content():
     assert row["notes"] == ""
 
 
+def test_extract_detail_top_record_reassembles_fragmented_price_and_filters_title_noise():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "z**0：好像没有那么正", 0.98, 40, 120, 320, 160, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "图集套装", 0.98, 40, 180, 180, 220, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 3, "28", 0.98, 60, 420, 100, 455, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 4, "补贴优惠共减?5.43", 0.98, 120, 420, 340, 455, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 5, "券后￥", 0.98, 60, 470, 160, 505, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 6, ".47", 0.98, 170, 470, 210, 505, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 7, "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大", 0.98, 40, 620, 600, 670, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 8, "葱特产蔬菜香红葱头", 0.98, 40, 690, 360, 740, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 9, "天猫", 0.98, 40, 760, 100, 800, "screenshots/01_detail_01.jpg"),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="01",
+        page_type="detail",
+        capture_index="01",
+        file_name="01_detail_01.jpg",
+        relative_path="screenshots/01_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/01/ocr.txt")
+
+    assert row["raw_price_text"] == "券后￥28.47"
+    assert row["raw_title"] == "山东章丘大葱新鲜特级现挖正宗甜脆铁杆大葱特产蔬菜香红葱头"
+
+
+def test_extract_detail_top_record_prefers_real_shop_name_over_store_metrics():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "店铺一年回头客10万", 0.98, 40, 1760, 300, 1800, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "店铺评分超过99%同行", 0.98, 40, 1810, 300, 1850, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 3, "绿参食品专营店", 0.98, 40, 1860, 260, 1900, "screenshots/01_detail_01.jpg"),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="01",
+        page_type="detail",
+        capture_index="01",
+        file_name="01_detail_01.jpg",
+        relative_path="screenshots/01_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/01/ocr.txt")
+
+    assert row["raw_shop_name"] == "绿参食品专营店"
+
+
+def test_extract_detail_top_record_does_not_treat_store_promos_or_hotel_text_as_shop_name():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "店铺新客减2元", 0.98, 40, 1760, 260, 1800, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "新鲜蔬菜新鲜脆萝酒店专用", 0.98, 40, 1810, 320, 1850, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 3, "店铺评分超过99%同行", 0.98, 40, 1860, 300, 1900, "screenshots/01_detail_01.jpg"),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="01",
+        page_type="detail",
+        capture_index="01",
+        file_name="01_detail_01.jpg",
+        relative_path="screenshots/01_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/01/ocr.txt")
+
+    assert row["raw_shop_name"] == ""
+    assert row["raw_shop_score_text"] == "店铺评分超过99%同行"
+
+
+def test_extract_detail_top_record_extracts_shop_name_prefix_from_embedded_store_text():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "正宗山东章丘铁杆大葱旗舰店新鲜即生吃甜", 0.98, 40, 1430, 520, 1470, "screenshots/01_detail_01.jpg"),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "天猫", 0.98, 540, 1430, 620, 1470, "screenshots/01_detail_01.jpg"),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="01",
+        page_type="detail",
+        capture_index="01",
+        file_name="01_detail_01.jpg",
+        relative_path="screenshots/01_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/01/ocr.txt")
+
+    assert row["raw_shop_name"] == "正宗山东章丘铁杆大葱旗舰店"
+
+
+def test_extract_detail_top_record_uses_shop_structure_below_review_and_qanda():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 1, "评价·6000+", 0.98, 60, 2684, 260, 2720, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 2, "问大家·61", 0.98, 60, 3939, 240, 3975, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 3, "做饺子好吃吗？6个回答", 0.98, 120, 4065, 400, 4105, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 4, "绿参食品专营店", 0.98, 296, 4542, 540, 4582, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 5, "天猫★★★★★4.836.6万粉丝", 0.98, 293, 4608, 760, 4648, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 6, "宝贝质量4.6中", 0.98, 76, 4817, 290, 4850, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 7, "物流速度4.9高", 0.98, 479, 4817, 690, 4850, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 8, "服务保障4.8", 0.98, 877, 4809, 1060, 4845, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 9, "进店逛逛", 0.98, 207, 5040, 360, 5075, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "01", "detail", "01", 10, "全部宝贝", 0.98, 843, 5043, 980, 5078, "screenshots/01_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="01",
+        page_type="detail",
+        capture_index="01",
+        file_name="01_detail_01.jpg",
+        relative_path="screenshots/01_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/01/ocr.txt")
+
+    assert row["raw_shop_name"] == "绿参食品专营店"
+    assert row["raw_shop_fans_text"] == "36.6万粉丝"
+    assert row["raw_shop_score_text"] == "宝贝质量4.6中 | 物流速度4.9高 | 服务保障4.8"
+
+
+def test_extract_detail_top_record_normalizes_merged_shop_fans_and_invalid_scores():
+    core = load_core_module()
+    block = core.OcrBlock
+    blocks = [
+        block("20260423_taobao_search_filtered_recapture", "04", "detail", "01", 1, "果寨主旗舰店", 0.98, 295, 4694, 520, 4734, "screenshots/04_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "04", "detail", "01", 2, "天猫★★★★14.62868粉丝", 0.98, 290, 4758, 760, 4798, "screenshots/04_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "04", "detail", "01", 3, "宝贝质量4.1低", 0.98, 73, 4969, 290, 5004, "screenshots/04_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "04", "detail", "01", 4, "物流速度4.8高", 0.98, 476, 4966, 690, 5001, "screenshots/04_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "04", "detail", "01", 5, "服务保障4.顶部", 0.98, 874, 4959, 1060, 4994, "screenshots/04_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+        block("20260423_taobao_search_filtered_recapture", "04", "detail", "01", 6, "进店逛逛", 0.98, 206, 5040, 360, 5075, "screenshots/04_detail_01.jpg", band_id=4, band_name="shop", band_top=1760, band_bottom=5200),
+    ]
+    record = core.ScreenshotManifestRecord(
+        sample_group="04",
+        page_type="detail",
+        capture_index="01",
+        file_name="04_detail_01.jpg",
+        relative_path="screenshots/04_detail_01.jpg",
+        brand_slug="zhangqiu_dacong",
+        brand_name="章丘大葱",
+        platform="taobao",
+        source_batch="20260423_taobao_search_filtered_recapture",
+    )
+
+    row = core.extract_detail_top_record(record, blocks, ocr_path="screens/04/ocr.txt")
+
+    assert row["raw_shop_name"] == "果寨主旗舰店"
+    assert row["raw_shop_fans_text"] == "2868粉丝"
+    assert row["raw_shop_score_text"] == "宝贝质量4.1低 | 物流速度4.8高"
+
+
 def test_build_detail_bands_keeps_top_2400_and_emits_four_named_bands():
     core = load_core_module()
     bands = core.build_detail_bands(image_width=750, image_height=4000, top_height=core.TOP_HEIGHT)

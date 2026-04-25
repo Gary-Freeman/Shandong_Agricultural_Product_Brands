@@ -64,33 +64,42 @@ def crop_detail_bands(*, image_path: Path, output_dir: Path, record: core.Screen
     with Image.open(image_path) as image:
         image = image.convert("RGB")
         top_height = min(core.TOP_HEIGHT, image.height)
+        probe_height = min(core.SHOP_PROBE_BOTTOM, image.height)
         top_image = image.crop((0, 0, image.width, top_height))
-        initial_bands = core.build_detail_bands(image_width=top_image.width, image_height=top_image.height, top_height=core.TOP_HEIGHT)
+        initial_bands = core.build_detail_bands(image_width=image.width, image_height=probe_height, top_height=core.TOP_HEIGHT)
         refined_bands = core.refine_detail_bands(
             initial_bands,
-            core.nominal_row_density_lookup(top_image.height, [band.band_bottom for band in initial_bands[:-1]]),
+            core.nominal_row_density_lookup(probe_height, [band.band_bottom for band in initial_bands[:-1]]),
         )
 
         artifacts: list[core.DetailBandArtifact] = []
         for band in refined_bands:
-            if band.band_bottom <= band.band_top:
+            effective_band = band
+            if band.band_name == "shop":
+                effective_band = core.DetailBand(
+                    band_name=band.band_name,
+                    band_index=band.band_index,
+                    band_top=band.band_top,
+                    band_bottom=probe_height,
+                )
+            if effective_band.band_bottom <= effective_band.band_top:
                 continue
             crop_rel_path = core.build_band_crop_path(
                 sample_group=record.sample_group,
                 file_name=record.file_name,
-                band_name=band.band_name,
+                band_name=effective_band.band_name,
             )
             ocr_rel_path = core.build_band_ocr_path(
                 sample_group=record.sample_group,
                 file_name=record.file_name,
-                band_name=band.band_name,
+                band_name=effective_band.band_name,
             )
             crop_path = output_dir / crop_rel_path
             crop_path.parent.mkdir(parents=True, exist_ok=True)
-            top_image.crop((0, band.band_top, top_image.width, band.band_bottom)).save(crop_path, format="JPEG")
+            image.crop((0, effective_band.band_top, image.width, effective_band.band_bottom)).save(crop_path, format="JPEG")
             artifacts.append(
                 core.DetailBandArtifact(
-                    band=band,
+                    band=effective_band,
                     crop_path=crop_path,
                     ocr_path=output_dir / ocr_rel_path,
                 )
