@@ -10,6 +10,12 @@ from scripts.taobao._single_brand_sales_study import rebuild_analysis_sample
 
 
 class SingleBrandSalesStudyTest(unittest.TestCase):
+    def test_single_brand_sales_study_module_declares_legacy_status(self) -> None:
+        content = Path("scripts/taobao/_single_brand_sales_study.py").read_text(encoding="utf-8")
+
+        self.assertIn("legacy", content.lower())
+        self.assertIn("不再作为当前评价研究主线继续扩展", content)
+
     def test_rebuild_analysis_sample_keeps_real_zhangqiu_item_and_filters_noise(self) -> None:
         input_df = pd.DataFrame(
             [

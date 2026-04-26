@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+"""
+Legacy transition note:
+
+This module belongs to the pre-restructuring sales-study workflow.
+它是旧销售研究链路的一部分，当前仅保留为过渡兼容资产，
+不再作为当前评价研究主线继续扩展。
+"""
+
 import re
 from pathlib import Path
 from typing import Any
