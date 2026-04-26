@@ -123,3 +123,4 @@ def test_run_build_writes_comment_master_and_detail_evidence(tmp_path: Path):
     assert outputs["comment_master_csv"].exists()
     assert outputs["detail_evidence_csv"].exists()
     assert outputs["brand_research_sample_csv"].exists()
+    assert outputs["delivery_comment_master_csv"].exists()

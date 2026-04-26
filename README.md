@@ -125,6 +125,17 @@ comments/01_raw/       # 评论页原始证据
 research/              # 后续研究材料层
 ```
 
+## 当前交付入口
+
+章丘大葱淘宝样板品牌的当前研究交付位于：
+
+- `data/brands/zhangqiu_dacong/pipelines/taobao/research/comment_master/`
+- `data/brands/zhangqiu_dacong/pipelines/taobao/research/theme_summary/`
+- `data/brands/zhangqiu_dacong/pipelines/taobao/research/delivery/`
+- `outputs/research_delivery/`
+
+后续第二样板品牌优先从拼多多现有证据最完整的品牌中选择，而不是继续扩展新平台。
+
 ## 数据与版本管理约定
 
 本仓库优先保存可复核的结构化数据和轻量证据文件：

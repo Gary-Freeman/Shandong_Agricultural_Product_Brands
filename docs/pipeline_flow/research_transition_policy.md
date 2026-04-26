@@ -42,6 +42,26 @@
 - 已经被研究材料层替代的一次性分析结果
 - 不再作为老师交付入口的历史汇总表
 
+## 当前交付出口
+
+第一批老师交付文件应优先落在：
+
+- `data/brands/<brand_slug>/pipelines/<platform>/research/delivery/`
+- `outputs/research_delivery/`
+
+其中前者保留品牌内交付材料，后者提供跨品牌或老师直接读取的轻量出口。
+
+## 第二样板品牌约束
+
+第二样板品牌优先从拼多多现有候选品牌中选择，判断标准是：
+
+- 已完成 `details/01_raw/` 基础证据采集
+- 已完成 `comments/01_raw/` 基础证据采集
+- 能够回链到样本入口和详情页 session
+- 当前证据完整度高于其它候选品牌
+
+当前阶段不再通过扩展新平台来寻找第二样板品牌。
+
 ## 执行约束
 
 - 新增脚本、文档和输出命名必须优先使用 `comment`、`review`、`evidence`、`theme`、`research`、`delivery`

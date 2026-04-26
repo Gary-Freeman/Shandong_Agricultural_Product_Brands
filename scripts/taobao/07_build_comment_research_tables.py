@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import importlib
 from pathlib import Path
+import shutil
 import sys
 
 
@@ -23,11 +24,25 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def run_build(args: argparse.Namespace) -> dict[str, Path]:
-    return core.build_research_tables(
+    outputs = core.build_research_tables(
         comment_csv=Path(args.comment_csv),
         detail_csv=Path(args.detail_csv),
         output_root=Path(args.output_root),
     )
+    output_root = Path(args.output_root)
+    brand_slug = ""
+    with outputs["brand_research_sample_csv"].open(encoding="utf-8-sig", newline="") as handle:
+        next(handle)
+        first_row = next(handle, "")
+    if first_row:
+        brand_slug = first_row.split(",")[0].strip().lstrip("\ufeff")
+    if brand_slug:
+        delivery_root = REPO_ROOT / "outputs" / "research_delivery"
+        delivery_root.mkdir(parents=True, exist_ok=True)
+        delivery_csv = delivery_root / f"{brand_slug}_taobao_comment_master.csv"
+        shutil.copyfile(outputs["comment_master_csv"], delivery_csv)
+        outputs["delivery_comment_master_csv"] = delivery_csv
+    return outputs
 
 
 def main(argv: list[str] | None = None) -> int:
