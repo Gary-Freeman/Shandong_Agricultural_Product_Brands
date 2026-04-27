@@ -1,120 +1,104 @@
-# 拼多多数据流程
+# 拼多多评价研究流程
 
-拼多多第一版只覆盖搜索结果列表页。用户在安卓模拟器中手动登录、搜索和滚动，脚本按屏采集当前可见内容，并保存可复核证据，方便后续清洗、抽样复查和扩展到商品详情页、评论页。
+拼多多流程当前用于补充淘宝之外的评价研究证据，重点是通过半自动采集保留可复核的列表页、详情页和评论页原始材料。它的定位不是继续扩展平台范围，而是作为淘宝之外的第二个研究平台和后续样板品牌对照来源。
 
 ## 阶段说明
 
 - `listings/01_raw/sessions/<session_id>/`：一次半自动采集证据包，包含每屏截图、UI XML、UI 文本节点 CSV 和 session 级 raw CSV。
 - `listings/01_raw/pinduoduo_listings_raw.csv`：品牌级列表页 raw 汇总文件，供后续清洗读取。
-- `listings/02_clean/`：后续清洗输出目录，第一版采集脚本不写入。
-- `listings/03_targets/`：后续商品详情页或评论目标表目录，第一版采集脚本不写入。
+- `listings/02_clean/`：清洗输出目录，主要服务样本入口和采集准备。
+- `listings/03_targets/`：详情页或评论采集目标表。
+- `details/01_raw/`：详情页原始证据。
+- `details/02_extract/`：详情页字段或 session 汇总结果。
+- `comments/01_raw/`：评论页原始证据。
+- `research/`：后续研究材料层，承接评论主表、详情证据表和主题整理输出。
 
 ## 手动采集流程
 
-1. 打开 MuMu 模拟器，确认拼多多已登录。
-2. 搜索目标关键词，例如 `章丘大葱`。
-3. 停留在搜索结果列表页，确认当前屏内容稳定。
-4. 运行采集脚本。
-5. 每次按 `Enter` 采集当前屏。
-6. 手动向下滚动到下一屏后继续按 `Enter`。
-7. 输入 `q` 结束本次采集。
-
-命令示例：
+### 1. 采集搜索结果列表页
 
 ```bash
-python scripts/pinduoduo/01_capture_listings_manual.py --brand-slug zhangqiu_dacong --search-keyword 章丘大葱 --device 127.0.0.1:16384
+uv run python scripts/pinduoduo/01_capture_listings_manual.py \
+  --brand-slug zhangqiu_dacong \
+  --search-keyword 章丘大葱 \
+  --device 127.0.0.1:16384
 ```
 
-## 证据链
+目标是保留样本入口证据，而不是直接做销量结论。
 
-每屏至少保存 `screen.png`、`window.xml`、`ui_text_nodes.csv`。OCR 未配置时仍可运行，缺少 OCR 只会少一份辅助证据，不会阻塞第一版流程。Charles 只作旁路观察工具，不是第一版主流程依赖。
+### 2. 清洗列表并生成详情目标
 
-## 详情页验证与评论采集 MVP
-
-这一版只做人工打开页面后的采集：脚本不自动点击商品、不自动滚动评论，也不做接口抓包。目标是把清洗后的 `analysis_sample` 和 `review_sample` 变成待验证清单，再把详情页、评论页的截图、XML、可见文本节点和初步结构化字段记录下来，供后续人工复核和规则迭代。
-
-先从清洗样本生成详情页待验证目标表：
-
-```powershell
+```bash
+uv run python scripts/pinduoduo/02_clean_zhangqiu_dacong_listings.py
 uv run python scripts/pinduoduo/04_build_detail_targets.py --brand-slug tengzhou_malingshu
 ```
 
-默认输出：
+`analysis_sample` 和 `review_sample` 仍然保留，但它们的作用是：
 
-```text
-data/brands/<brand_slug>/pipelines/pinduoduo/listings/03_targets/pinduoduo_detail_targets.csv
-```
+- 帮助找到可研究样本
+- 组织详情页和评论页采集顺序
+- 为后续评论解释提供商品背景
 
-人工在拼多多里打开某个商品详情页后，启动详情页采集。脚本进入交互模式：按 `Enter` 采当前屏，手动下滑后继续按 `Enter` 采下一屏，输入 `q` 结束。同一个商品的多屏证据会保存在同一个 session 下。
+### 3. 采集详情页与评论页证据
 
-```powershell
-uv run python scripts/pinduoduo/05_capture_detail_manual.py `
-  --brand-slug tengzhou_malingshu `
-  --target-id tengzhou_malingshu_pdd_review_000001 `
+详情页采集：
+
+```bash
+uv run python scripts/pinduoduo/05_capture_detail_manual.py \
+  --brand-slug tengzhou_malingshu \
+  --target-id tengzhou_malingshu_pdd_review_000001 \
   --device 127.0.0.1:16384
 ```
 
-详情页输出位置：
+评论页采集：
 
-```text
-data/brands/<brand_slug>/pipelines/pinduoduo/details/01_raw/
-  pinduoduo_detail_raw.csv
-  sessions/<session_id>/
-    metadata.json
-    pinduoduo_detail_raw_session.csv
-    captures/0001/
-      screen.png
-      window.xml
-      ui_text_nodes.csv
-    captures/0002/
-      screen.png
-      window.xml
-      ui_text_nodes.csv
-```
-
-如果动态详情页因为轮播、倒计时、拼团浮层导致 `uiautomator dump` 报 `could not get idle state`，脚本仍会保留 `screen.png`，同时写入 `xml_error.txt`，并在 raw 记录的 `notes` 里标记 `xml_dump_failed`。这类页面后续可用截图 OCR 或人工复核补字段。
-
-人工进入商品评论页后，采当前屏可见评论：
-
-```powershell
-uv run python scripts/pinduoduo/06_capture_comments_manual.py `
-  --brand-slug tengzhou_malingshu `
-  --target-id tengzhou_malingshu_pdd_review_000001 `
+```bash
+uv run python scripts/pinduoduo/06_capture_comments_manual.py \
+  --brand-slug tengzhou_malingshu \
+  --target-id tengzhou_malingshu_pdd_review_000001 \
   --device 127.0.0.1:16384
 ```
 
-评论页输出位置：
+这些原始证据应至少保留：
 
-```text
-data/brands/<brand_slug>/pipelines/pinduoduo/comments/01_raw/
-  pinduoduo_comments_raw.csv
-  sessions/<session_id>/
-    metadata.json
-    pinduoduo_comments_raw_session.csv
-    captures/0001/
-      screen.png
-      window.xml
-      ui_text_nodes.csv
-```
+- `screen.png`
+- `window.xml`
+- `ui_text_nodes.csv`
+- raw session CSV
+- metadata
 
-详情页字段初版包括标题、价格、店铺、产地/发货地、销量、服务、规格、评价摘要和全文可见文本。评论页初版只记录当前屏识别到的较长评论文本，并尽量把邻近的日期、规格/SKU 文本挂到最近一条评论上。
+### 4. 汇总详情页 session
 
-详情页多屏采集完成后，运行 session 汇总脚本，把同一个 `target_id + detail_session_id` 的多屏 raw 证据合并成商品级验证摘要：
-
-```powershell
+```bash
 uv run python scripts/pinduoduo/07_summarize_detail_sessions.py --brand-slug tengzhou_malingshu
 ```
 
-默认输出：
+该输出可作为详情证据层的一部分，但不应被误解为最终研究交付。
 
-```text
-data/brands/<brand_slug>/pipelines/pinduoduo/details/02_extract/pinduoduo_detail_session_summary.csv
-```
+## 当前研究定位
 
-汇总表会合并标题、价格、店铺、销量、评价数、晒图数和产地证据，并记录产地证据来源：
+拼多多在当前阶段承担两种角色：
 
-```text
-origin_evidence_source = xml_full_text
-```
+1. 提供淘宝之外的补充证据来源
+2. 作为第二样板品牌的候选平台，验证“证据 -> 研究材料 -> 交付”这套流程是否可复用
 
-表示截图中字段可能被省略，但 UI XML 节点拿到了完整文本。若后续通过截图 OCR 或人工复核得到更强证据，可再扩展为 `screenshot_visible` 或 `ocr_text`。
+因此，当前更重要的是提升已有详情页和评论页证据的可用性，而不是继续扩到更多新平台。
+
+## 第二样板品牌选择规则
+
+后续若从拼多多中选择第二样板品牌，优先标准应是：
+
+- 已完成 `details/01_raw/` 基础证据采集
+- 已完成 `comments/01_raw/` 基础证据采集
+- 能够稳定回链到样本入口和详情页 session
+- 当前证据完整度高于其它候选品牌
+
+## 当前非目标
+
+以下内容不再作为拼多多主流程目标：
+
+- 继续把拼多多流程解释为“销售分析扩展”
+- 在当前阶段新增淘宝、拼多多之外的平台研究流程
+- 把原始采集表直接当作老师最终交付
+
+拼多多当前最重要的价值，是为评价研究提供第二平台证据，而不是继续扩平台。
